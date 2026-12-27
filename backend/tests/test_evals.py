@@ -2,6 +2,7 @@ import pytest
 
 from app.documents.reading import read_text
 from app.documents.schemas import Extracted
+from app.rules.common import MIN_CONFIDENCE
 from conftest import FixedReader, example_files
 from evals import run
 from examples.cases import CASES, INVOICE, tax
@@ -34,7 +35,7 @@ def test_wrong_and_missing_fields_are_told_apart():
 
     rows = {name: (actual, confidence) for name, _, actual, confidence in run.compare_fields(tax(), read)}
 
-    assert rows["tax_debt"] == (None, 0.0)
+    assert rows["tax_debt"] == (None, None)
     assert rows["issuer"] == ("Verohallinto", 1.0)
 
 
@@ -89,6 +90,25 @@ def test_certificate_found_in_a_document_that_has_none_is_a_disagreement():
     )
 
     assert [line.split(":")[0] for line in lines] == ["certificate"]
+
+
+def test_values_without_a_stated_confidence_stay_out_of_the_report():
+    no_certificate = tax().model_copy(update={"certificate": None})
+    rows = run.compare_fields(tax(), no_certificate)
+
+    report = run.confidence_report(rows)
+
+    assert ("certificate", "tax", None, None) in rows
+    assert "2 right values, lowest confidence 1.0" in report
+    assert "0 wrong, highest None" in report
+
+
+@pytest.mark.parametrize(
+    ("confidence", "unsure"),
+    [(None, False), (MIN_CONFIDENCE, False), (MIN_CONFIDENCE - 0.01, True)],
+)
+def test_only_a_stated_low_confidence_is_unsure(confidence, unsure):
+    assert run.is_unsure(confidence) is unsure
 
 
 class FixedVerifier:

@@ -5,6 +5,7 @@ then reads the PDF itself, and the two readings are compared.
 """
 
 import sys
+from types import SimpleNamespace
 
 import anthropic
 from dotenv import load_dotenv
@@ -12,7 +13,7 @@ from dotenv import load_dotenv
 from app.agent.graph import build_graph
 from app.config import ENV_FILE, anthropic_api_key
 from app.documents.reading import read_text
-from app.documents.schemas import Extracted, RunResult, Upload
+from app.documents.schemas import RunResult, Upload
 from app.llm.claude import ClaudeReader, ClaudeVerifier
 from app.rules.check import check_uploads, get_verdict
 from app.rules.common import MIN_CONFIDENCE
@@ -71,7 +72,8 @@ def fields(upload: Upload) -> dict:
     read = {
         "type": upload.check.document_type,
         "issuer": upload.check.issuer,
-        "certificate": Extracted(value=certificate_type, confidence=1.0),
+        # No model states a confidence for this one.
+        "certificate": SimpleNamespace(value=certificate_type, confidence=None),
     }
     if upload.certificate:
         read |= dict(upload.certificate)
@@ -90,14 +92,19 @@ def compare_fields(truth: Upload, read: Upload) -> list[tuple]:
     return [
         (name, expected.value, actual[name].value, actual[name].confidence)
         if name in actual
-        else (name, expected.value, None, 0.0)
+        else (name, expected.value, None, None)
         for name, expected in fields(truth).items()
     ]
 
 
+def is_unsure(confidence: float | None) -> bool:
+    return confidence is not None and confidence < MIN_CONFIDENCE
+
+
 def confidence_report(compared: list[tuple]) -> str:
-    right = [confidence for _, e, a, confidence in compared if is_same(e, a)]
-    wrong = [confidence for _, e, a, confidence in compared if not is_same(e, a)]
+    stated = [row for row in compared if row[3] is not None]
+    right = [confidence for _, e, a, confidence in stated if is_same(e, a)]
+    wrong = [confidence for _, e, a, confidence in stated if not is_same(e, a)]
     return (
         f"MIN_CONFIDENCE {MIN_CONFIDENCE}: {len(right)} right values, lowest confidence "
         f"{min(right, default=None)}; {len(wrong)} wrong, highest {max(wrong, default=None)}"
@@ -160,7 +167,7 @@ def main(cases: list[str]) -> None:
         rows = compare_fields(truth, reading(reader, read_text(content), truth.file))
         compared += rows
         for name, expected, actual, confidence in rows:
-            if not is_same(expected, actual) or confidence < MIN_CONFIDENCE:
+            if not is_same(expected, actual) or is_unsure(confidence):
                 print(f"     {truth.file} {name}: {expected!r} read as {actual!r} ({confidence})")
         verified = compare_fields(truth, reading(verifier, content, truth.file))
         for line in disagreements(rows, verified):
