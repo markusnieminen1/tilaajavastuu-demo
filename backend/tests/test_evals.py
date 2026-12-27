@@ -1,6 +1,8 @@
 import pytest
 
+from app.documents.reading import read_text
 from app.documents.schemas import Extracted
+from conftest import FixedReader, example_files
 from evals import run
 from examples.cases import CASES, INVOICE, tax
 
@@ -37,7 +39,7 @@ def test_wrong_and_missing_fields_are_told_apart():
 
 
 def test_document_without_a_certificate_compares_type_and_issuer():
-    assert [row[0] for row in run.compare_fields(INVOICE, INVOICE)] == ["type", "issuer"]
+    assert [row[0] for row in run.compare_fields(INVOICE, INVOICE)] == ["type", "issuer", "certificate"]
 
 
 def test_issuer_is_compared_without_case():
@@ -54,23 +56,106 @@ def test_confidence_report_separates_right_and_wrong():
     assert "1 wrong, highest 0.4" in report
 
 
-def test_main_reports_and_fails_on_a_mismatch(reader, monkeypatch, capsys):
-    monkeypatch.setattr(run, "load_dotenv", lambda path: None)
-    monkeypatch.setattr(run, "ClaudeReader", lambda client: reader)
-    monkeypatch.setattr(run.anthropic, "Anthropic", lambda api_key: None)
-    first = run.documents(["kaikki_kunnossa"])
-    text = next(t for t, upload in first.items() if upload.file == "verotodistus.pdf")
-    reader.knows_text(text, tax(tax_debt=500).model_copy(
-        update={"check": tax().check.model_copy(
-            update={"issuer": Extracted(value="Verohallinto", confidence=0.5)}
-        )}
-    ))  # fmt: skip
+def test_agreeing_readings_give_no_disagreement():
+    rows = run.compare_fields(tax(), tax(tax_debt=500))
 
-    with pytest.raises(SystemExit) as exit:
-        run.main(["kaikki_kunnossa"])
+    assert run.disagreements(rows, rows) == []
 
-    output = capsys.readouterr().out
-    assert exit.value.code == 1
+
+@pytest.mark.parametrize(
+    ("first", "second", "wrong"),
+    [
+        (500, 0, "extractor"),
+        (0, 500, "verifier"),
+        (500, 700, "extractor and verifier"),
+    ],
+)
+def test_disagreement_tells_who_differs_from_the_truth(first, second, wrong):
+    lines = run.disagreements(
+        run.compare_fields(tax(), tax(tax_debt=first)),
+        run.compare_fields(tax(), tax(tax_debt=second)),
+    )
+
+    assert len(lines) == 1
+    assert lines[0].startswith("tax_debt:")
+    assert lines[0].endswith(f"(differs from truth: {wrong})")
+
+
+def test_certificate_found_in_a_document_that_has_none_is_a_disagreement():
+    found = INVOICE.model_copy(update={"certificate": tax().certificate})
+
+    lines = run.disagreements(
+        run.compare_fields(INVOICE, INVOICE), run.compare_fields(INVOICE, found)
+    )
+
+    assert [line.split(":")[0] for line in lines] == ["certificate"]
+
+
+class FixedVerifier:
+    """Gets the PDF itself, and answers from the fixed reader by its text."""
+
+    def __init__(self, reader):
+        self.reader = reader
+
+    def extract(self, content):
+        return self.reader.extract(read_text(content))
+
+    def classify(self, content):
+        return self.reader.classify(read_text(content))
+
+
+@pytest.fixture
+def run_main(monkeypatch, capsys):
+    """Runs the eval of one case without a key or a model, and returns what it printed."""
+
+    def run_with(reader, verifier):
+        monkeypatch.setattr(run, "load_dotenv", lambda path: None)
+        monkeypatch.setattr(run.anthropic, "Anthropic", lambda api_key: None)
+        monkeypatch.setattr(run, "ClaudeReader", lambda client: reader)
+        monkeypatch.setattr(run, "ClaudeVerifier", lambda client: verifier)
+        with pytest.raises(SystemExit) as exit:
+            run.main(["kaikki_kunnossa"])
+        return exit.value.code, capsys.readouterr().out
+
+    return run_with
+
+
+def misread_tax(reader):
+    """Makes the reader see a debt, unsurely read, in the tax certificate."""
+    text = read_text(example_files("kaikki_kunnossa")["verotodistus.pdf"])
+    check = tax().check.model_copy(
+        update={"issuer": Extracted(value="Verohallinto", confidence=0.5)}
+    )
+    reader.knows_text(text, tax(tax_debt=500).model_copy(update={"check": check}))
+    return reader
+
+
+def test_main_passes_when_both_readings_are_right(reader, run_main):
+    code, output = run_main(reader, FixedVerifier(reader))
+
+    assert code == 0
+    assert "DISAGREE" not in output
+    assert "extractor and checker: 8 calls" in output
+    assert "verifier: 8 calls" in output
+
+
+def test_main_fails_on_a_wrong_extractor_and_shows_the_disagreement(reader, run_main):
+    right = FixedReader()
+    right.uploads = dict(reader.uploads)
+
+    code, output = run_main(misread_tax(reader), FixedVerifier(right))
+
+    assert code == 1
     assert "FAIL kaikki_kunnossa" in output
-    assert "verotodistus.pdf tax_debt" in output
-    assert "8 calls" in output
+    assert "DISAGREE verotodistus.pdf tax_debt" in output
+    assert "(differs from truth: extractor)" in output
+
+
+def test_wrong_verifier_is_reported_but_does_not_fail_the_eval(reader, run_main):
+    wrong = FixedReader()
+    wrong.uploads = dict(reader.uploads)
+
+    code, output = run_main(reader, FixedVerifier(misread_tax(wrong)))
+
+    assert code == 0
+    assert "(differs from truth: verifier)" in output

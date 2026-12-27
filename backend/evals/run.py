@@ -1,6 +1,7 @@
 """Runs the example PDFs through the real model: uv run python -m evals.run [case ...]
 
-Costs money. Each different document is read once, however many cases hold it.
+Costs money. Each different document is read once, however many cases hold it. A second model
+then reads the PDF itself, and the two readings are compared.
 """
 
 import sys
@@ -11,8 +12,8 @@ from dotenv import load_dotenv
 from app.agent.graph import build_graph
 from app.config import ENV_FILE, anthropic_api_key
 from app.documents.reading import read_text
-from app.documents.schemas import RunResult, Upload
-from app.llm.claude import ClaudeReader
+from app.documents.schemas import Extracted, RunResult, Upload
+from app.llm.claude import ClaudeReader, ClaudeVerifier
 from app.rules.check import check_uploads, get_verdict
 from app.rules.common import MIN_CONFIDENCE
 from app.rules.legitimacy import normalize
@@ -66,7 +67,12 @@ def result_mismatches(case: str, actual: RunResult) -> list[str]:
 
 
 def fields(upload: Upload) -> dict:
-    read = {"type": upload.check.document_type, "issuer": upload.check.issuer}
+    certificate_type = upload.certificate.document_type if upload.certificate else None
+    read = {
+        "type": upload.check.document_type,
+        "issuer": upload.check.issuer,
+        "certificate": Extracted(value=certificate_type, confidence=1.0),
+    }
     if upload.certificate:
         read |= dict(upload.certificate)
     return read
@@ -98,10 +104,40 @@ def confidence_report(compared: list[tuple]) -> str:
     )
 
 
-def documents(cases: list[str]) -> dict[str, Upload]:
-    """The true data of each different document, by its text."""
+def disagreements(extracted: list[tuple], verified: list[tuple]) -> list[str]:
+    """Where the two readings of one document differ, and which of them is wrong."""
+    lines = []
+    for (name, truth, first, _), (_, _, second, _) in zip(extracted, verified):
+        if is_same(first, second):
+            continue
+        readings = {"extractor": first, "verifier": second}
+        wrong = [who for who, value in readings.items() if not is_same(truth, value)]
+        lines.append(
+            f"{name}: extractor {first!r}, verifier {second!r}, truth {truth!r}"
+            f" (differs from truth: {' and '.join(wrong)})"
+        )
+    return lines
+
+
+def reading(reader: CachingReader, content, file: str) -> Upload:
+    return Upload(
+        file=file,
+        check=reader.classify(content)[0],
+        certificate=reader.extract(content)[0].certificate,
+    )
+
+
+def usage(who: str, calls: list) -> str:
+    return (
+        f"{who}: {len(calls)} calls, {sum(c.input_tokens for c in calls)} input and "
+        f"{sum(c.output_tokens for c in calls)} output tokens"
+    )
+
+
+def documents(cases: list[str]) -> dict[bytes, Upload]:
+    """The true data of each different document, by its content."""
     return {
-        read_text((OUTPUT_DIR / case / upload.file).read_bytes()): upload
+        (OUTPUT_DIR / case / upload.file).read_bytes(): upload
         for case in cases
         for upload in CASES[case]
     }
@@ -109,7 +145,9 @@ def documents(cases: list[str]) -> dict[str, Upload]:
 
 def main(cases: list[str]) -> None:
     load_dotenv(ENV_FILE)
-    reader = CachingReader(ClaudeReader(anthropic.Anthropic(api_key=anthropic_api_key())))
+    client = anthropic.Anthropic(api_key=anthropic_api_key())
+    reader = CachingReader(ClaudeReader(client))
+    verifier = CachingReader(ClaudeVerifier(client))
     compared, failed = [], 0
     for case in cases:
         result = run_case(reader, case)
@@ -118,23 +156,18 @@ def main(cases: list[str]) -> None:
         print(f"{'FAIL' if mismatches else 'ok  '} {case}")
         for mismatch in mismatches:
             print(f"     {mismatch}")
-    for text, truth in documents(cases).items():
-        read = Upload(
-            file=truth.file,
-            check=reader.checks[text][0],
-            certificate=reader.extractions[text][0].certificate,
-        )
-        rows = compare_fields(truth, read)
+    for content, truth in documents(cases).items():
+        rows = compare_fields(truth, reading(reader, read_text(content), truth.file))
         compared += rows
         for name, expected, actual, confidence in rows:
             if not is_same(expected, actual) or confidence < MIN_CONFIDENCE:
                 print(f"     {truth.file} {name}: {expected!r} read as {actual!r} ({confidence})")
-    calls = reader.calls()
+        verified = compare_fields(truth, reading(verifier, content, truth.file))
+        for line in disagreements(rows, verified):
+            print(f"     DISAGREE {truth.file} {line}")
     print(confidence_report(compared))
-    print(
-        f"{len(calls)} calls, {sum(c.input_tokens for c in calls)} input and "
-        f"{sum(c.output_tokens for c in calls)} output tokens"
-    )
+    print(usage("extractor and checker", reader.calls()))
+    print(usage("verifier", verifier.calls()))
     sys.exit(1 if failed else 0)
 
 

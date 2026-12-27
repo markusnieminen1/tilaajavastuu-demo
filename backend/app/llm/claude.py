@@ -1,8 +1,11 @@
 """Reads one document with two separate questions to Claude.
 
+The app reads the text of a PDF. The eval also has a verifier that reads the PDF itself.
+
 The document is only ever passed as data, and the model has no tools.
 """
 
+from base64 import standard_b64encode
 from typing import TypeVar
 
 import anthropic
@@ -11,6 +14,7 @@ from pydantic import BaseModel
 from app.documents.schemas import Extraction, FileCheck, ModelCall
 
 MODEL = "claude-opus-5-6"
+VERIFIER_MODEL = "claude-sonnet-5-6"
 PROMPT_VERSION = "1"
 
 COMMON = """
@@ -48,22 +52,24 @@ class ModelDidNotAnswer(Exception):
 
 
 class ClaudeReader:
+    model = MODEL
+
     def __init__(self, client: anthropic.Anthropic):
         self.client = client
 
-    def extract(self, text: str) -> tuple[Extraction, ModelCall]:
-        return self._ask(EXTRACT_PROMPT, text, Extraction)
+    def extract(self, content: str | bytes) -> tuple[Extraction, ModelCall]:
+        return self._ask(EXTRACT_PROMPT, content, Extraction)
 
-    def classify(self, text: str) -> tuple[FileCheck, ModelCall]:
-        return self._ask(CHECK_PROMPT, text, FileCheck)
+    def classify(self, content: str | bytes) -> tuple[FileCheck, ModelCall]:
+        return self._ask(CHECK_PROMPT, content, FileCheck)
 
-    def _ask(self, system: str, text: str, schema: type[Schema]) -> tuple[Schema, ModelCall]:
-        document = {
-            "type": "document",
-            "source": {"type": "text", "media_type": "text/plain", "data": text},
-        }
+    def _source(self, text: str) -> dict:
+        return {"type": "text", "media_type": "text/plain", "data": text}
+
+    def _ask(self, system: str, content, schema: type[Schema]) -> tuple[Schema, ModelCall]:
+        document = {"type": "document", "source": self._source(content)}
         response = self.client.messages.parse(
-            model=MODEL,
+            model=self.model,
             max_tokens=16000,
             system=system,
             messages=[{"role": "user", "content": [document]}],
@@ -81,3 +87,13 @@ class ClaudeReader:
             output_tokens=response.usage.output_tokens,
         )
         return answer, call
+
+
+class ClaudeVerifier(ClaudeReader):
+    """Asks the same questions about the pages of the PDF, without seeing other answers."""
+
+    model = VERIFIER_MODEL
+
+    def _source(self, pdf: bytes) -> dict:
+        data = standard_b64encode(pdf).decode()
+        return {"type": "base64", "media_type": "application/pdf", "data": data}

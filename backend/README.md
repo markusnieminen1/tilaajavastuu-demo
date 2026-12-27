@@ -26,7 +26,7 @@ uv run python -m evals.run         # example PDFs through the real model, costs 
 
 Run Python as a module (`-m`) so that `app` is found. The server reads `.env` when it starts: `ANTHROPIC_API_KEY`, and `DATABASE_URL` to override the local database. Don't copy over an `.env` that already holds your key.
 
-The tests call no model and need no key. The eval takes case names (`uv run python -m evals.run vaara_antaja`); without them it runs all of them.
+The tests call no model and need no key. The eval takes case names (`uv run python -m evals.run vaara_antaja`); without them it runs all of them. A second model (Claude Sonnet 5.6) also reads each PDF itself, without seeing the first answers, and the eval lists where the two disagree. Only the comparison with the true data decides the exit code.
 
 ## Structure
 
