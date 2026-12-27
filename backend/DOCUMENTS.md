@@ -12,7 +12,7 @@ What each verdict needs from the uploaded files. The rules in `app/rules/` follo
 | 4 § limits | `app/rules/applicability.py` |
 | Example files | `examples/cases.py` |
 
-The two subagents are not built yet.
+The two subagents are in `app/llm/claude.py`.
 
 Scope: tax, pension, accident insurance and trade register. 5 § also asks for the tax registrations, the collective agreement and occupational health care, so `passed` does not mean the whole duty is met.
 

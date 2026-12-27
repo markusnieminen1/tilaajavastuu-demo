@@ -63,7 +63,10 @@ class FixedReader:
         self.uploads = {}
 
     def knows(self, content: bytes, upload):
-        self.uploads[read_text(content)] = upload
+        self.knows_text(read_text(content), upload)
+
+    def knows_text(self, text: str, upload):
+        self.uploads[text] = upload
 
     def extract(self, text):
         return Extraction(certificate=self.uploads[text].certificate), self._call()

@@ -4,9 +4,9 @@ The backend: a FastAPI service with the LangGraph agent, the check rules and the
 
 ## Status
 
-- **Built:** the app and `GET /api/v1/health`, the document schemas, the check rules, the example documents and the trace tables.
-- **Stubs:** the RAG routes answer `501 Not Implemented`. `database.py`, `rag/` and `llm/` are still empty.
-- **Not built:** upload, PDF reading, the agent and saving traces.
+- **Built:** upload, PDF text reading, extraction and checking with Claude, the check rules, saved runs with progress events and a trace, the example documents and the eval script.
+- **Stubs:** the RAG routes answer `501 Not Implemented`, and `rag/` and `llm/embeddings.py` are empty.
+- **Not built:** law search, follow-up questions, scanned PDFs and human decisions.
 
 The RAG API below describes the intended design.
 
@@ -15,41 +15,38 @@ The RAG API below describes the intended design.
 From `backend/`:
 
 ```bash
+cp .example.env .env               # then add your Anthropic API key
 docker compose up -d --wait        # PostgreSQL 17 on 127.0.0.1:5432
 uv run alembic upgrade head        # create the tables
 uv run python -m app.main          # http://127.0.0.1:8000, reloads on changes
 uv run python -m pytest            # the database tests are skipped if PostgreSQL is down
 uv run python -m examples.generate # write the example PDFs to examples/pdf/
+uv run python -m evals.run         # example PDFs through the real model, costs money
 ```
 
-Run Python as a module (`-m`) so that `app` is found. `DATABASE_URL` overrides the local database, see `.example.env`.
+Run Python as a module (`-m`) so that `app` is found. The server reads `.env` when it starts: `ANTHROPIC_API_KEY`, and `DATABASE_URL` to override the local database. Don't copy over an `.env` that already holds your key.
+
+The tests call no model and need no key. The eval takes case names (`uv run python -m evals.run vaara_antaja`); without them it runs all of them.
 
 ## Structure
 
 ```text
 app/
 ├── main.py          # FastAPI app
-├── config.py        # Loads settings from .env
-├── database.py      # Database connection
-├── api/             # Route handlers
-├── documents/       # Schemas for extracted data (PDF reading comes later)
+├── config.py        # Settings from the environment
+├── database.py      # Saved runs and their trace events
+├── api/             # Route handlers and upload checks
+├── agent/           # LangGraph graph: read, extract, check
+├── documents/       # PDF reading, schemas and display values
 ├── rules/           # Legitimacy, requirement rules, verdict and applicability
-├── rag/             # Storing and searching the law and guidance
-│   ├── chunk_repo.py
-│   ├── chunks.py
-│   ├── search.py
-│   └── schemas/     # Pydantic models for requests and responses
+├── rag/             # Storing and searching the law and guidance (not built)
 └── llm/             # The only place that calls model APIs
-    └── embeddings.py
 ```
-
-Added when first needed:
-
-- `agent/`: the LangGraph graph, its nodes and the extraction and checker subagents
 
 Next to `app/`:
 
 ```text
+evals/            # Model quality with the example PDFs
 examples/         # Made-up uploads (cases.py) and the PDF generator
 migrations/       # Alembic: runs and trace_events
 tests/            # pytest
@@ -58,11 +55,23 @@ docker-compose.yml
 
 More: [backend plan](PLAN.md) and [what each verdict needs](DOCUMENTS.md).
 
+## Check API
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/v1/runs` | Form fields `contract_type` (`subcontract` or `agency`), `below_limit` and `files` (PDFs). Returns the run id |
+| `GET /api/v1/runs/{id}/events` | Server-sent events `step`, `requirement`, `finished` and `failed`, replayed from the start |
+| `GET /api/v1/runs/{id}` | Status and result |
+| `GET /api/v1/runs/{id}/trace` | Every saved event of the run |
+
+An upload takes at most 10 files of 5 MB and 10 pages each, with different names. A run that is cut off by a server restart stays `running`.
+
 ## Module boundaries
 
 - `rules/` imports only the schemas in `documents/`, so it can be tested without a database, network or API keys.
 - Only `llm/` calls model providers.
 - `api/` handles HTTP and leaves the work to the other modules.
+- `agent/` fixes the order of the steps, so a model cannot skip the check.
 
 ## RAG API
 

@@ -74,7 +74,7 @@ Each run saves enough to show why it ended in its verdict:
 - **Results:** extracted fields with confidence, rule inputs and results, sources used
 - **Afterwards:** questions, answers and human decisions
 
-**Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Nothing writes to it yet.
+**Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Saved so far: the contract type and code version, each file's hash and whether it had text, the steps, each model call with its output and tokens, each result, and the type of an error.
 
 Traces are only added to, never edited. They hold no hidden model reasoning, API keys or full PDF contents. A failed step is saved, and that run never gets a verdict.
 
@@ -92,7 +92,7 @@ Each step is small, works on its own and comes with its tests.
 8. Vision model for scanned PDFs
 9. Human decisions
 
-**Progress:** steps 1 and 2 are done. The example PDFs from step 4 and the trace tables for step 5 exist already. CI (GitHub Actions) was planned for step 3 and is set up already.
+**Progress:** steps 1 to 5 are done on the backend. Model quality is measured with `evals/`. CI (GitHub Actions) was planned for step 3 and is set up already.
 
 If time runs out, drop from the end.
 
@@ -106,7 +106,7 @@ If time runs out, drop from the end.
 ## Open points
 
 - [x] Storage for runs and traces. Suggestion: PostgreSQL, since the law search needs it anyway. **Done:** PostgreSQL.
-- [ ] Model provider for extraction, vision and embeddings.
+- [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Opus 5.6. Vision and embeddings are open.
 - [x] The three months need a date to count from, and the UI doesn't ask for one. Suggestion: use the day of the check. **Decided:** the day of the check.
 - [ ] The UI sends the limit as a checkbox, so the backend can only repeat that answer. Testing the €9,000 and 10 day boundaries needs the actual number.
 - [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder.
