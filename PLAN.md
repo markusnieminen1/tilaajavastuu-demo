@@ -40,9 +40,9 @@ The sections were checked against Finlex's English translation, which covers ame
 
 ## Phases
 
-1. CI (Mark, before building starts)
+1. Project setup: FastAPI app, health check, pytest
 2. Example documents, schema, and rules with tests
-3. Extraction, and loading the law into the search
+3. Extraction, loading the law into the search, and CI: GitHub Actions and a `staging` branch (Mark)
 4. Agent, evaluated with the test cases
 5. UI
 6. CD once hosting is chosen, and final polish

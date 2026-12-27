@@ -1,0 +1,115 @@
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+from typing import Annotated, ClassVar, Generic, TypeVar
+
+from pydantic import BaseModel, Field
+
+T = TypeVar("T")
+Euros = Annotated[Decimal, Field(ge=0)]
+
+
+class Extracted(BaseModel, Generic[T]):
+    value: T | None
+    confidence: float = Field(ge=0, le=1)
+
+
+class DocumentType(StrEnum):
+    ACCIDENT_INSURANCE = "accident_insurance"
+    TAX = "tax"
+    PENSION_INSURANCE = "pension_insurance"
+    TRADE_REGISTER = "trade_register"
+    OTHER = "other"
+
+
+class TaxCertificateKind(StrEnum):
+    TAXES_PAID = "taxes_paid"
+    TAX_DEBT = "tax_debt"
+
+
+class FileCheck(BaseModel):
+    """What the checker reads a file to be."""
+
+    document_type: Extracted[DocumentType]
+    issuer: Extracted[str]
+
+
+class Certificate(BaseModel):
+    document_type: ClassVar[DocumentType]
+    business_id: Extracted[str]
+    issued_on: Extracted[date]
+
+
+class AccidentInsuranceCertificate(Certificate):
+    document_type = DocumentType.ACCIDENT_INSURANCE
+    insured: Extracted[bool]
+    valid_from: Extracted[date]
+    valid_until: Extracted[date]
+    until_further_notice: Extracted[bool]
+
+
+class TaxCertificate(Certificate):
+    document_type = DocumentType.TAX
+    kind: Extracted[TaxCertificateKind]
+    tax_debt: Extracted[Euros]
+    returns_missing: Extracted[bool]
+    payment_arrangement: Extracted[bool]
+
+
+class PensionInsuranceCertificate(Certificate):
+    document_type = DocumentType.PENSION_INSURANCE
+    insured: Extracted[bool]
+    unpaid_premiums: Extracted[Euros]
+    payment_agreement: Extracted[bool]
+
+
+class TradeRegisterExtract(Certificate):
+    document_type = DocumentType.TRADE_REGISTER
+    company_name: Extracted[str]
+    bankruptcy: Extracted[bool]
+    liquidation: Extracted[bool]
+    restructuring: Extracted[bool]
+    removed: Extracted[bool]
+
+
+class Upload(BaseModel):
+    file: str
+    check: FileCheck
+    certificate: (
+        AccidentInsuranceCertificate
+        | TaxCertificate
+        | PensionInsuranceCertificate
+        | TradeRegisterExtract
+        | None
+    )
+
+
+class Status(StrEnum):
+    FAILED = "failed"
+    MISSING = "missing"
+    UNCLEAR = "unclear"
+    PASSED = "passed"
+
+
+class Verdict(StrEnum):
+    INCOMPLETE = "incomplete"
+    UNCLEAR = "unclear"
+    PASSED = "passed"
+
+
+class RequirementResult(BaseModel):
+    name: str
+    status: Status
+    reason: str
+    section: str
+    source_file: str | None
+
+
+class RejectedFile(BaseModel):
+    file: str
+    reason: str
+
+
+class CheckResult(BaseModel):
+    requirements: list[RequirementResult]
+    rejected_files: list[RejectedFile]
