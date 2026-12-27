@@ -1,0 +1,57 @@
+# tilaajavastuu-demo: plan
+
+**Goal:** a demo for the Destia AI Engineer application. Deadline 17 January 2027.
+
+**Idea:** the user uploads a subcontractor's PDF documents, and an agent tells whether the duty to check under the Contractor's Liability Act (1233/2006) is met, what is missing, and which section each result is based on. The model reads, code decides.
+
+## Flow
+
+1. **Upload:** a minimal React UI. PDF only, with a size limit.
+2. **Extraction:** a LangGraph subagent reads the text layer, or uses a vision model if there is none. It returns a fixed schema with a confidence value.
+3. **Check:** a mandatory step where Python rules return *pass*, *fail* or *unclear* with a section reference.
+4. **Answer:** the main agent explains the result, retrieves the legal basis (RAG) and drafts a request for missing documents. Unclear cases go to a human.
+
+A script loads the law and guidance into the database, split by section, through the API described in [app/README.md](app/README.md). Uploaded documents are not chunked or added to the search.
+
+**Stack:** Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript/React, pytest.
+
+## Documents
+
+All are made up and watermarked ESIMERKKI (example).
+
+- **First:** tax debt certificate, pension insurance certificate, accident insurance certificate, trade register extract
+- **Then:** registration info, collective agreement statement, occupational health care statement
+
+## Test cases
+
+The same cases are used to evaluate the agent.
+
+| Case | Expected result | Basis |
+|---|---|---|
+| Everything in order | Pass | 5 §, 5 a § |
+| Certificate over 3 months old | Fail | 7 § |
+| Accident insurance missing | Fail | 5 a § |
+| Unpaid pension premiums, payment agreement made | Pass | 5 § subsection 1(4) |
+| Tax debt, payment arrangement | Unclear, to a human (see open points) | 5 § subsection 1(3) |
+| Business IDs don't match | Unclear, to a human | Our own check |
+| Contract under €9,000 excl. VAT | Law does not apply | 4 § |
+
+The sections were checked against Finlex's English translation, which covers amendments up to 2017 (70/2017). Check the current Finnish text before coding a rule.
+
+## Phases
+
+1. CI (Mark, before building starts)
+2. Example documents, schema, and rules with tests
+3. Extraction, and loading the law into the search
+4. Agent, evaluated with the test cases
+5. UI
+6. CD once hosting is chosen, and final polish
+
+If time runs out, drop the second group of documents first, then the vision model.
+
+## Open points
+
+- [ ] Tax debt: the law asks for a certificate of the amount owed, but mentions a payment agreement only for pension premiums. Is handing it to a human enough?
+- [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application.
+- [ ] Hosting and Terraform
+- [ ] Upload size limit and how long documents are kept
