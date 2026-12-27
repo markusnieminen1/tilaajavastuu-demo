@@ -32,6 +32,11 @@ Code should read as if one person wrote it for another.
 - No comments that repeat the code, no needless docstrings, no try/except just in case.
 - Follow the style of the surrounding code.
 
+## Frontend
+
+- Less is more: keep the UI minimal, use premade components where possible and avoid AI clichés.
+- Follow the plan in [frontend/PLAN.md](frontend/PLAN.md).
+
 ## Project principles
 
 - The model reads, code decides: the language model extracts the data, Python rules do the checking.
