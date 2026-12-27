@@ -1,0 +1,104 @@
+# Documents
+
+What each verdict needs from the uploaded files. The rules in `app/rules/` follow this map.
+
+Scope: tax, pension, accident insurance and trade register. 5 § also asks for the tax registrations, the collective agreement and occupational health care, so `passed` does not mean the whole duty is met.
+
+## Two principles
+
+- **Only the given data.** No outside lookups, and nothing is inferred. A fact a file does not state is `unclear`.
+- **Rejected files are not evidence.** Their values never reach the rules.
+
+## Rejecting a file
+
+Per file, two subagents run at the same time: one extracts the values, one judges what the file is. Neither has tools, and document text is data to both. The checker returns document type and issuer with a confidence; **code** decides.
+
+| Checker finds | Result |
+|---|---|
+| Not one of the four types | rejected |
+| Issuer wrong for the type, or no issuer found | rejected |
+| Type or issuer confidence too low | `unclear`, to a person |
+| Checker and extractor disagree on the type | `unclear`, to a person |
+
+| Type | Accepted issuer |
+|---|---|
+| Tax | Verohallinto |
+| Trade register extract | PRH |
+| Pension | A listed pension insurer (Ilmarinen, Varma, Elo, Veritas) |
+| Accident insurance | A listed insurance company |
+
+The lists live in code. Pension funds and foundations are not on them yet. A rejected file is shown with its reason, and its requirement stays `missing` unless another file covers it.
+
+This checks what a file **claims**, not that it is genuine: a well-made forgery passes. The result should say so.
+
+Example documents stay made up: invented insurers added to the lists for the demo, a large ESIMERKKI watermark and no logos on anything naming an authority.
+
+## For every accepted document
+
+Needed: document type, Y-tunnus, issue date, each with a confidence value.
+
+| Situation | Result |
+|---|---|
+| No document of this type | `missing` |
+| Date unreadable or in the future | `unclear` |
+| Over 3 months old (7 §) | `failed` |
+| Y-tunnus unreadable, or differs between documents | `unclear` |
+
+## Per document
+
+**Tax (5 § 1 mom. 3 kohta).** Verohallinto issues two documents: *todistus verojen maksamisesta* (clean) and *verovelkatodistus* (overdue tax, missing returns or a payment plan).
+
+| Data | Result |
+|---|---|
+| Clean certificate, or debt 0 and no missing returns | `passed` |
+| Debt over 0, with or without payment plan | `unclear` |
+| Missing tax returns (**new**) | `unclear` |
+
+So a *verovelkatodistus* does not by itself mean there is debt.
+
+**Pension (5 § 1 mom. 4 kohta).** Needs two facts: the insurance was taken out, and the premiums are paid. A certificate showing only one is not enough.
+
+| Data | Result |
+|---|---|
+| Insured and nothing overdue | `passed` |
+| Insured, overdue, payment agreement | `passed` |
+| Insured, overdue, no agreement | `failed` |
+| Not insured | `failed` |
+| Either fact not stated | `unclear` |
+
+**Accident insurance (5 a §, construction).** Needed: insurance taken out, and the period it is valid.
+
+| Data | Result |
+|---|---|
+| In force on the check day | `passed` |
+| Not in force on the check day | `failed` |
+| Validity on the check day not stated | `unclear` |
+
+**Trade register extract (5 § 1 mom. 2 kohta).** PRH's extract holds name, Y-tunnus, board, managing director, and entries for bankruptcy, liquidation, restructuring and removal.
+
+| Data | Result |
+|---|---|
+| Extract of a registered company, no adverse entries | `passed` |
+| Bankruptcy, liquidation or restructuring (**new**, our own check) | `unclear` |
+| Removed from the register | `failed` |
+
+## Files
+
+One PDF is treated as one document. None of the issuer pages read shows one certificate covering another. Two of the same type: use the newest.
+
+## What is not verified
+
+- No sample of any of the four documents was found, so field names and layouts are assumptions.
+- Accident certificate contents: nothing from any insurer.
+- Whether the tax certificate shows the debt amount, and whether the extract shows its own date or a business ban.
+- Companies without employees have no pension or accident certificate. The guidance read does not say what then. They get `missing`, since no file states otherwise.
+
+The most useful next step is for you to get one real example of each, for example from a company you know, used only as a layout reference and never committed.
+
+## Sources
+
+- [Vero: tax certificates](https://www.vero.fi/yritykset-ja-yhteisot/verot-ja-maksut/maksaminen-yritykset-ja-yhteisot/todistus-verojen-maksamisesta-tai-verov/)
+- [Työsuojelu: statements to obtain](https://tyosuojelu.fi/harmaa-talous/tilaajavastuu/tilaajavastuuselvitykset) (read partly as a summary)
+- [PRH: register contents](https://www.prh.fi/fi/yrityksetjayhteisot/yleista/tietosisalto.html)
+- [Varma: ordering the TyEL payment certificate](https://www.varma.fi/ota-yhteytta/tyonantaja/tyel-vakuutuksen-hoitaminen/haluan-tilata-maksutodistuksen/)
+- Finlex 1233/2006, consolidated up to 70/2017
