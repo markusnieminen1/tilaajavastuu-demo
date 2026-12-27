@@ -109,7 +109,7 @@ If time runs out, drop from the end.
 - [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Opus 5.6. Vision and embeddings are open.
 - [x] The three months need a date to count from, and the UI doesn't ask for one. Suggestion: use the day of the check. **Decided:** the day of the check.
 - [ ] The UI sends the limit as a checkbox, so the backend can only repeat that answer. Testing the €9,000 and 10 day boundaries needs the actual number.
-- [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder.
+- [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder. In the first eval all 73 values were right, the least sure at 0.93, so these clean examples cannot tell where the limit should be.
 - [ ] How long runs are kept.
 - [ ] Official names of the accepted insurers, and whether pension funds and foundations are added.
 - [ ] A real sample of each document, to confirm field names and layouts.

@@ -47,7 +47,7 @@ The sections were checked against Finlex's English translation, which covers ame
 5. UI
 6. CD once hosting is chosen, and final polish
 
-**Progress:** phase 1 is done, and phase 2 for the first group of documents. Of phase 3, extraction and CI are done; loading the law is not. Of phase 4, the check graph and the eval script are built; the eval has not been run against the model, and the main agent's answer is not built. Phase 5 works from upload to result.
+**Progress:** phase 1 is done, and phase 2 for the first group of documents. Of phase 3, extraction and CI are done; loading the law is not. Of phase 4, the check graph and the eval are built, and all eight example cases passed against the real model; the main agent's answer is not built. Phase 5 works from upload to result.
 
 If time runs out, drop the second group of documents first, then the vision model.
 
