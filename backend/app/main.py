@@ -1,6 +1,6 @@
-def main():
-    print("Hello from tilaajavastuu-rag!")
+from fastapi import FastAPI
 
+from app.api.router import router
 
-if __name__ == "__main__":
-    main()
+app = FastAPI(title="tilaajavastuu-demo")
+app.include_router(router)
