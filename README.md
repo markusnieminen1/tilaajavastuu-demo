@@ -16,6 +16,39 @@ Tämän projektin ulkopuolelle jää tekstin pilkkominen (chunking).
 
 ---
 
+### Projektin rakenne
+
+```text
+.
+├── README.md
+├── app
+│   ├── __init__.py
+│   ├── api
+│   │   └── v1              # Handlerit
+│   │       ├── chunks.py   
+│   │       ├── health.py   
+│   │       ├── router.py   
+│   │       └── search.py 
+│   ├── config.py           # Lataa .env muuttujat sekä muun mahdollisen logiikan
+│   ├── database.py         # Tietokantayhteys
+│   ├── main.py
+│   ├── repository
+│   │   └── chunk_repo.py   # Kyselyt tietokantaan
+│   ├── schemas             # Pydantic mallit pyyntöihin
+│   │   ├── chunks.py
+│   │   ├── response.py
+│   │   └── search.py
+│   └── services
+│       ├── chunks.py
+│       ├── embeddings.py   # Integraatio kolmannen osapuolen rajapintaan
+│       └── search.py
+├── migrations              # Tietokannan versiot
+├── pyproject.toml
+└── tests
+```
+
+
+
 ## Alustavat endpointit
 
 ### `POST /api/v1/chunks`
@@ -24,7 +57,7 @@ Lisää uusia tekstipaloja tietokantaan ja laskee niille embedding-vektorit.
 **Schema:**
 ```json
 {
-  "\$schema": "https://json-schema.org",
+  "$schema": "https://json-schema.org",
   "title": "ChunkCreateRequest",
   "type": "array",
   "minItems": 1,
