@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from app.documents.schemas import DocumentType, Upload
+from app.documents.schemas import DocumentType, FileCheck, Upload
 from app.rules.common import MIN_CONFIDENCE
 
 # The "Esimerkki" issuers are invented, for the example documents.
@@ -47,8 +47,9 @@ def is_accepted_issuer(document_type: DocumentType, issuer: str) -> bool:
     return normalize(issuer) in {normalize(name) for name in accepted}
 
 
-def judge_file(upload: Upload) -> tuple[Legitimacy, str]:
-    document_type, issuer = upload.check.document_type, upload.check.issuer
+def judge_check(check: FileCheck) -> tuple[Legitimacy, str]:
+    """What the checker's answer alone tells about a file."""
+    document_type, issuer = check.document_type, check.issuer
     if document_type.value is None:
         return Legitimacy.REJECTED, "Tiedoston tyyppiä ei tunnistettu."
     if issuer.value is None:
@@ -59,6 +60,14 @@ def judge_file(upload: Upload) -> tuple[Legitimacy, str]:
         return Legitimacy.REJECTED, "Tiedosto ei ole mikään tarkistettavista asiakirjoista."
     if not is_accepted_issuer(document_type.value, issuer.value):
         return Legitimacy.REJECTED, "Antaja ei voi antaa tällaista asiakirjaa."
-    if upload.certificate is None or upload.certificate.document_type != document_type.value:
+    return Legitimacy.ACCEPTED, ""
+
+
+def judge_file(upload: Upload) -> tuple[Legitimacy, str]:
+    legitimacy, reason = judge_check(upload.check)
+    if legitimacy != Legitimacy.ACCEPTED:
+        return legitimacy, reason
+    certificate, document_type = upload.certificate, upload.check.document_type.value
+    if certificate is None or certificate.document_type != document_type:
         return Legitimacy.UNCLEAR, "Tiedoston tyypistä saatiin kaksi eri tulkintaa."
     return Legitimacy.ACCEPTED, ""

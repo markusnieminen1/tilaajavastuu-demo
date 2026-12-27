@@ -8,7 +8,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.agent.run import run_check
 from app.api.dependencies import get_reader, get_store
-from app.api.uploads import read_uploads
+from app.api.uploads import classify_uploads, read_uploads
 from app.config import code_version
 
 router = APIRouter(prefix="/runs")
@@ -27,9 +27,10 @@ def create_run(
 ):
     # Every upload is assumed to be for a contract the law covers: the 4 § limits are not asked.
     contents = read_uploads(files)
+    answers = classify_uploads(reader, contents)
     run_id = store.create(code_version())
     store.add(run_id, "run", {})
-    background.add_task(run_check, store, reader, run_id, contents, date.today())
+    background.add_task(run_check, store, reader, run_id, contents, answers, date.today())
     return {"id": run_id}
 
 

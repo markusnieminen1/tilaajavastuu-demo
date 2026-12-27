@@ -95,20 +95,6 @@ def test_doubtful_file_of_no_known_type_is_still_listed():
     assert [rejected.file for rejected in result.rejected_files] == ["epaselva.pdf"]
 
 
-@pytest.mark.parametrize("order", [1, -1])
-def test_newest_of_two_certificates_counts(order):
-    old = tax(issued_on=date(2026, 11, 1), tax_debt=500)
-
-    assert statuses([old, tax()][::order])["Verovelka"] == Status.PASSED
-
-
-@pytest.mark.parametrize("issued_on", [date(2026, 12, 1), None])
-def test_worst_counts_when_newest_is_not_known(issued_on):
-    other = tax(issued_on=issued_on, tax_debt=500)
-
-    assert statuses([tax(), other])["Verovelka"] == Status.UNCLEAR
-
-
 def test_results_are_in_the_order_the_ui_shows():
     assert list(statuses([])) == [
         "Tapaturmavakuutus",

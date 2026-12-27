@@ -7,13 +7,13 @@ How a check runs, what it saves and the order it is built in. The [root plan](..
 ## Flow
 
 ```text
-upload → read → extract → check rules → save result → questions
-                (model)   (code only)                 (model + RAG)
+upload → classify → read → extract → check rules → save result → questions
+         (model)            (model)   (code only)                 (model + RAG)
 ```
 
-1. **Upload:** check the file type and size, then create a run.
-2. **Read:** take the text layer of each PDF. If there is none, send page images to a vision model.
-3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence. A second subagent runs at the same time and judges what the file is and who issued it.
+1. **Upload:** check the file type and size. A second subagent judges what each file is and who issued it, all files at once. Code refuses the whole upload for a wrong, textless or second document of a type. Only then is a run created.
+2. **Read:** take the text layer of each PDF. A file without one is refused at upload until a vision model is built.
+3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence.
 4. **Check:** a mandatory graph step runs every rule. The model can't skip it or change its result.
 5. **Result:** the statuses, extracted values and legal basis of each requirement.
 
@@ -41,7 +41,7 @@ One pure function per requirement. It takes the extracted data and the check dat
 | Eläkevakuutus | Insured, and premiums are paid or have a payment agreement | 5 § subsection 1(4) |
 | Kaupparekisteriote | Company is in the trade register | 5 § subsection 1(2) |
 
-- **Legitimacy:** a file of the wrong type or from the wrong issuer is rejected and never used as evidence.
+- **Legitimacy:** a file of the wrong type or from the wrong issuer refuses the upload.
 - **Also checked:** accident insurance must be valid on the check day. A trade register entry for bankruptcy, liquidation or restructuring is `unclear`, and removal is `failed`. Missing tax returns are `unclear`.
 - **For every document:** not found is `missing`, and over three months old is `failed` (7 §).
 - **Our own checks:** low confidence, a missing value or business IDs that don't match are `unclear`.
@@ -74,7 +74,7 @@ Each run saves enough to show why it ended in its verdict:
 - **Results:** extracted fields with confidence, rule inputs and results, sources used
 - **Afterwards:** questions, answers and human decisions
 
-**Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Saved so far: the code version, each file's hash and whether it had text, the steps, each model call with its output and tokens, each result, and the type of an error.
+**Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Saved so far: the code version, each file's hash, the steps, each model call with its output and tokens, each result, and the type of an error.
 
 Traces are only added to, never edited. They hold no hidden model reasoning, API keys or full PDF contents. A failed step is saved, and that run never gets a verdict.
 

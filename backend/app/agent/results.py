@@ -3,7 +3,7 @@
 from datetime import date
 
 from app.documents.display import LABELS, display_value
-from app.documents.schemas import ExtractedValue, RejectedFile, RunResult, Upload
+from app.documents.schemas import ExtractedValue, RunResult, Upload
 from app.rules.check import check_uploads, get_verdict
 from app.rules.requirements import REQUIREMENTS
 
@@ -24,12 +24,12 @@ def extracted_values(uploads: list[Upload]) -> list[ExtractedValue]:
     ]
 
 
-def build_result(uploads: list[Upload], unread: list[RejectedFile], check_date: date) -> RunResult:
+def build_result(uploads: list[Upload], check_date: date) -> RunResult:
     checked = check_uploads(uploads, check_date)
     rejected = {file.file for file in checked.rejected_files}
     return RunResult(
         verdict=get_verdict(checked.requirements),
         requirements=checked.requirements,
-        rejected_files=[*unread, *checked.rejected_files],
+        rejected_files=checked.rejected_files,
         extracted_values=extracted_values([u for u in uploads if u.file not in rejected]),
     )

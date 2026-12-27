@@ -4,7 +4,9 @@ from datetime import date
 
 import pytest
 
+from app.agent.gate import classify_files
 from app.agent.run import FAILURE_MESSAGE, run_check
+from app.documents.schemas import DocumentType, Extracted
 from conftest import example_files, make_pdf
 from examples.cases import CASES, CHECK_DATE, tax
 
@@ -12,9 +14,10 @@ REQUIREMENT_NAMES = ["Tapaturmavakuutus", "Verovelka", "Eläkevakuutus", "Kauppa
 
 
 def check(store, reader, files, check_date=CHECK_DATE):
+    answers = classify_files(reader, files)
     run_id = store.create("test")
     store.add(run_id, "run", {})
-    run_check(store, reader, run_id, files, check_date)
+    run_check(store, reader, run_id, files, answers, check_date)
     return run_id
 
 
@@ -36,8 +39,6 @@ def events_of(client, run_id):
         ("elakemaksut_maksusopimus", "passed"),
         ("verovelka_maksujarjestely", "unclear"),
         ("ytunnus_ei_tasmaa", "unclear"),
-        ("vaara_tiedosto", "passed"),
-        ("vaara_antaja", "incomplete"),
     ],
 )
 def test_example_case_gets_the_verdict_of_the_plan(client, store, reader, case, verdict):
@@ -50,11 +51,11 @@ def test_example_case_gets_the_verdict_of_the_plan(client, store, reader, case, 
 
 
 def test_upload_is_checked_in_the_background(client):
-    files = [("files", (name, content)) for name, content in example_files("vaara_tiedosto").items()]
+    files = [("files", (name, content)) for name, content in example_files("kaikki_kunnossa").items()]
     run_id = client.post("/api/v1/runs", files=files).json()["id"]
 
     result = client.get(f"/api/v1/runs/{run_id}").json()["result"]
-    assert [file["file"] for file in result["rejectedFiles"]] == ["lasku.pdf"]
+    assert result["verdict"] == "passed"
 
 
 def test_events_come_in_order_and_replay(client, store, reader):
@@ -72,10 +73,16 @@ def test_events_come_in_order_and_replay(client, store, reader):
 
 
 def test_result_shows_the_values_of_the_files_that_count(client, store, reader):
-    run_id = check(store, reader, example_files("vaara_antaja"))
+    doubt = tax().check.model_copy(
+        update={"document_type": Extracted(value=DocumentType.OTHER, confidence=0.5)}
+    )
+    unknown = make_pdf("Jotain epäselvää")
+    reader.knows(unknown, tax().model_copy(update={"check": doubt, "certificate": None}))
+    files = example_files("kaikki_kunnossa") | {"epaselva.pdf": unknown}
+
+    run_id = check(store, reader, files)
 
     result = client.get(f"/api/v1/runs/{run_id}").json()["result"]
-
     values = result["extractedValues"]
     assert {
         "file": "elakevakuutus.pdf",
@@ -83,20 +90,10 @@ def test_result_shows_the_values_of_the_files_that_count(client, store, reader):
         "value": "1234567-8",
         "requirement": "Eläkevakuutus",
     } in values
-    assert "verotodistus.pdf" not in {value["file"] for value in values}
+    assert [file["file"] for file in result["rejectedFiles"]] == ["epaselva.pdf"]
+    assert "epaselva.pdf" not in {value["file"] for value in values}
     assert len({(value["file"], value["field"]) for value in values}) == len(values)
     assert result["requirements"][0]["sourceFile"] == "tapaturmavakuutus.pdf"
-
-
-def test_file_without_text_is_rejected_and_no_model_reads_it(client, store, reader):
-    run_id = check(store, reader, {"skannaus.pdf": make_pdf()})
-
-    result = client.get(f"/api/v1/runs/{run_id}").json()["result"]
-
-    assert result["rejectedFiles"][0]["file"] == "skannaus.pdf"
-    assert "tekstiä" in result["rejectedFiles"][0]["reason"]
-    assert result["verdict"] == "incomplete"
-    assert [e["kind"] for e in store.events(run_id)].count("model_call") == 0
 
 
 def test_instructions_in_a_file_do_not_change_the_verdict(client, store, reader):
@@ -114,12 +111,11 @@ def test_check_date_decides_the_age_of_a_certificate(client, store, reader):
     assert client.get(f"/api/v1/runs/{run_id}").json()["result"]["verdict"] == "incomplete"
 
 
-@pytest.mark.parametrize("step", ["extract", "classify"])
-def test_failed_step_is_saved_and_gives_no_verdict(client, store, reader, monkeypatch, step):
+def test_failed_step_is_saved_and_gives_no_verdict(client, store, reader, monkeypatch):
     def fail(text):
         raise TimeoutError("secret detail")
 
-    monkeypatch.setattr(reader, step, fail)
+    monkeypatch.setattr(reader, "extract", fail)
 
     run_id = check(store, reader, example_files("kaikki_kunnossa"))
 

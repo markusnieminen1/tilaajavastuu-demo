@@ -32,4 +32,8 @@ def count_pages(content: bytes) -> int:
 
 
 def read_text(content: bytes) -> str:
-    return "\n".join(page.extract_text() for page in open_pdf(content).pages).strip()
+    reader = open_pdf(content)
+    try:
+        return "\n".join(page.extract_text() for page in reader.pages).strip()
+    except Exception as error:
+        raise UnreadablePdf from error

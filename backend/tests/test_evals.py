@@ -30,6 +30,21 @@ def test_each_document_is_read_once(reader):
     assert len(cached.calls()) == 8
 
 
+@pytest.mark.parametrize(
+    ("case", "file"), [("vaara_tiedosto", "lasku.pdf"), ("vaara_antaja", "verotodistus.pdf")]
+)
+def test_wrong_document_case_is_expected_to_be_refused(reader, case, file):
+    assert [refused.file for refused in run.run_case(reader, case)] == [file]
+
+
+def test_accepting_a_document_that_should_be_refused_is_reported(reader):
+    accepted = run.run_case(reader, "kaikki_kunnossa")
+
+    assert run.result_mismatches("vaara_tiedosto", accepted) == [
+        "refused files: expected ['lasku.pdf'], got []"
+    ]
+
+
 def test_wrong_and_missing_fields_are_told_apart():
     read = tax(tax_debt=5).model_copy(update={"certificate": None})
 
@@ -128,13 +143,13 @@ class FixedVerifier:
 def run_main(monkeypatch, capsys):
     """Runs the eval of one case without a key or a model, and returns what it printed."""
 
-    def run_with(reader, verifier):
+    def run_with(reader, verifier, case="kaikki_kunnossa"):
         monkeypatch.setattr(run, "load_dotenv", lambda path: None)
         monkeypatch.setattr(run.anthropic, "Anthropic", lambda api_key: None)
         monkeypatch.setattr(run, "ClaudeReader", lambda client: reader)
         monkeypatch.setattr(run, "ClaudeVerifier", lambda client: verifier)
         with pytest.raises(SystemExit) as exit:
-            run.main(["kaikki_kunnossa"])
+            run.main([case])
         return exit.value.code, capsys.readouterr().out
 
     return run_with
@@ -179,3 +194,12 @@ def test_wrong_verifier_is_reported_but_does_not_fail_the_eval(reader, run_main)
 
     assert code == 0
     assert "(differs from truth: verifier)" in output
+
+
+def test_main_compares_the_readings_of_a_refused_case(reader, run_main):
+    code, output = run_main(reader, FixedVerifier(reader), "vaara_tiedosto")
+
+    assert code == 0
+    assert "ok   vaara_tiedosto" in output
+    assert "extractor and checker: 10 calls" in output
+    assert "verifier: 10 calls" in output

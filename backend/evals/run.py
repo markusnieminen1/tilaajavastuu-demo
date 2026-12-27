@@ -10,13 +10,15 @@ from types import SimpleNamespace
 import anthropic
 from dotenv import load_dotenv
 
+from app.agent.gate import checks_of, classify_files
 from app.agent.graph import build_graph
 from app.config import ENV_FILE, anthropic_api_key
 from app.documents.reading import read_text
-from app.documents.schemas import RunResult, Upload
+from app.documents.schemas import RejectedFile, RunResult, Upload
 from app.llm.claude import ClaudeReader, ClaudeVerifier
 from app.rules.check import check_uploads, get_verdict
 from app.rules.common import MIN_CONFIDENCE
+from app.rules.gate import refused_files
 from app.rules.legitimacy import normalize
 from examples.cases import CASES, CHECK_DATE
 from examples.generate import OUTPUT_DIR
@@ -41,29 +43,38 @@ class CachingReader:
         return [call for _, call in [*self.extractions.values(), *self.checks.values()]]
 
 
-def run_case(reader, case: str) -> RunResult:
-    events = {}
+def run_case(reader, case: str) -> RunResult | list[RejectedFile]:
+    """The result of the run, or the files the upload is refused for."""
     files = {u.file: (OUTPUT_DIR / case / u.file).read_bytes() for u in CASES[case]}
+    checks = checks_of(classify_files(reader, files))
+    if refused := refused_files(checks):
+        return refused
+    events = {}
     graph = build_graph(reader, events.__setitem__)
-    graph.invoke({"files": files, "check_date": CHECK_DATE})
+    graph.invoke({"files": files, "checks": checks, "check_date": CHECK_DATE})
     return RunResult.model_validate(events["finished"])
 
 
-def result_mismatches(case: str, actual: RunResult) -> list[str]:
+def names(files: list[RejectedFile]) -> list[str]:
+    return sorted(file.file for file in files)
+
+
+def result_mismatches(case: str, actual: RunResult | list[RejectedFile]) -> list[str]:
     """Against what the rules say about the data the PDFs were written from."""
-    expected = check_uploads(CASES[case], CHECK_DATE)
-    pairs = [("verdict", get_verdict(expected.requirements), actual.verdict)]
-    pairs += [
-        (e.name, e.status, a.status)
-        for e, a in zip(expected.requirements, actual.requirements)
-    ]
-    pairs.append(
-        (
-            "rejected files",
-            sorted(f.file for f in expected.rejected_files),
-            sorted(f.file for f in actual.rejected_files),
+    refused = refused_files({upload.file: upload.check for upload in CASES[case]})
+    actual_refused = actual if isinstance(actual, list) else []
+    if refused or actual_refused:
+        pairs = [("refused files", names(refused), names(actual_refused))]
+    else:
+        expected = check_uploads(CASES[case], CHECK_DATE)
+        pairs = [("verdict", get_verdict(expected.requirements), actual.verdict)]
+        pairs += [
+            (e.name, e.status, a.status)
+            for e, a in zip(expected.requirements, actual.requirements)
+        ]
+        pairs.append(
+            ("rejected files", names(expected.rejected_files), names(actual.rejected_files))
         )
-    )
     return [f"{name}: expected {e}, got {a}" for name, e, a in pairs if e != a]
 
 

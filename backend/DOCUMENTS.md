@@ -5,10 +5,11 @@ What each verdict needs from the uploaded files. The rules in `app/rules/` follo
 | Part | Where |
 |---|---|
 | Fields read from a file | `app/documents/schemas.py` |
-| Rejecting a file and the issuer lists | `app/rules/legitimacy.py` |
+| Judging a file and the issuer lists | `app/rules/legitimacy.py` |
+| Refusing an upload | `app/rules/gate.py` |
 | Rules per document | `app/rules/requirements.py` |
 | Date, age and confidence (limit 0.8, a placeholder) | `app/rules/common.py` |
-| Combining files, Y-tunnus check, verdict | `app/rules/check.py` |
+| Y-tunnus check, verdict | `app/rules/check.py` |
 | Example files | `examples/cases.py` |
 
 The two subagents are in `app/llm/claude.py`.
@@ -22,16 +23,20 @@ Scope: tax, pension, accident insurance and trade register. 5 § also asks for t
 - **Only the given data.** No outside lookups, and nothing is inferred. A fact a file does not state is `unclear`.
 - **Rejected files are not evidence.** Their values never reach the rules.
 
-## Rejecting a file
+## Refusing an upload
 
-Per file, two subagents run at the same time: one extracts the values, one judges what the file is. Neither has tools, and document text is data to both. The checker returns document type and issuer with a confidence; **code** decides.
+The upload may hold only the four documents, at most one of each. Before a run exists, a checker subagent judges what each file is and who issued it, and **code** decides. The extractor subagent reads the values in the run. Neither has tools, and document text is data to both.
 
-| Checker finds | Result |
+| Found | Result |
 |---|---|
-| Not one of the four types | rejected |
-| Issuer wrong for the type, or no issuer found | rejected |
+| No readable text | upload refused |
+| Not one of the four types | upload refused |
+| Issuer wrong for the type, or no issuer found | upload refused |
+| Two confidently read files of one type | upload refused |
 | Type or issuer confidence too low | `unclear`, to a person |
 | Checker and extractor disagree on the type | `unclear`, to a person |
+
+A refusal names every bad file and its reason, and nothing is checked.
 
 | Type | Accepted issuer |
 |---|---|
@@ -40,7 +45,7 @@ Per file, two subagents run at the same time: one extracts the values, one judge
 | Pension | A listed pension insurer (Ilmarinen, Varma, Elo, Veritas) |
 | Accident insurance | A listed insurance company |
 
-The lists live in code. Pension funds and foundations are not on them yet. A rejected file is shown with its reason, and its requirement stays `missing` unless another file covers it.
+The lists live in code. Pension funds and foundations are not on them yet. A doubtful file that fits none of the four types is listed in the result as rejected.
 
 This checks what a file **claims**, not that it is genuine: a well-made forgery passes. The result should say so.
 
@@ -97,11 +102,9 @@ So a *verovelkatodistus* does not by itself mean there is debt.
 
 ## Files
 
-One PDF is treated as one document. None of the issuer pages read shows one certificate covering another. Two of the same type: use the newest.
+One PDF is treated as one document. None of the issuer pages read shows one certificate covering another.
 
-- If a date is unreadable, or two files share the newest date, the worst result counts.
-- A doubtful file turns a `passed` requirement into `unclear`.
-- A doubtful file that fits none of the four types is listed with the rejected files.
+- A doubtful file turns a `passed` requirement into `unclear`. It does not count as a second file of its type.
 - A clean tax certificate that also hints at debt or missing returns is `unclear`.
 
 ## What is not verified

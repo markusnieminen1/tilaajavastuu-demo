@@ -61,6 +61,7 @@ class FixedReader:
 
     def __init__(self):
         self.uploads = {}
+        self.default = None
 
     def knows(self, content: bytes, upload):
         self.knows_text(read_text(content), upload)
@@ -69,10 +70,13 @@ class FixedReader:
         self.uploads[text] = upload
 
     def extract(self, text):
-        return Extraction(certificate=self.uploads[text].certificate), self._call()
+        return Extraction(certificate=self._upload(text).certificate), self._call()
 
     def classify(self, text):
-        return self.uploads[text].check, self._call()
+        return self._upload(text).check, self._call()
+
+    def _upload(self, text):
+        return self.uploads.get(text) or self.default or self.uploads[text]
 
     def _call(self):
         return ModelCall(
