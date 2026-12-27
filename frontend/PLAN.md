@@ -15,7 +15,6 @@ One page, split into two halves by a line. On a narrow screen the halves stack.
 
 ```text
  Tilaajavastuu-demo
- Vain esimerkkidataa
  ─────────────────────────────┬──────────────────────────────
   ( ) Alihankinta             │
   ( ) Vuokratyö               │   Pudota PDF-tiedostot tähän
@@ -31,7 +30,7 @@ One page, split into two halves by a line. On a narrow screen the halves stack.
 | Alihankinta | Sopimuksen arvo on alle 9 000 € (alv 0 %) |
 | Vuokratyö | Työ kestää enintään 10 työpäivää |
 
-**Right:** a PDF upload field and nothing else.
+**Right:** a PDF upload field, with the note *Älä lataa tiedostoja, jotka sisältävät yksityistä tietoa.* under it.
 
 ### States
 
