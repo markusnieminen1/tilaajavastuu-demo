@@ -11,7 +11,7 @@
 3. **Check:** a mandatory step where Python rules return *pass*, *fail* or *unclear* with a section reference.
 4. **Answer:** the main agent explains the result, retrieves the legal basis (RAG) and drafts a request for missing documents. Unclear cases go to a human.
 
-A script loads the law and guidance into the database, split by section, through the API described in [app/README.md](app/README.md). Uploaded documents are not chunked or added to the search.
+A script loads the law and guidance into the database, split by section, through the API described in [backend/README.md](backend/README.md). Uploaded documents are not chunked or added to the search.
 
 **Stack:** Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript/React, pytest.
 
@@ -36,22 +36,24 @@ The same cases are used to evaluate the agent.
 | Business IDs don't match | Unclear, to a human | Our own check |
 | Contract under €9,000 excl. VAT | Law does not apply | 4 § |
 
-The sections were checked against Finlex's English translation, which covers amendments up to 2017 (70/2017). Check the current Finnish text before coding a rule.
+The sections were checked against Finlex's English translation, which covers amendments up to 2017 (70/2017). Check the current Finnish text before coding a rule. The rules built so far were checked against Finlex's consolidated Finnish text (up to 70/2017); [backend/DOCUMENTS.md](backend/DOCUMENTS.md) lists what each one needs.
 
 ## Phases
 
 1. Project setup: FastAPI app, health check, pytest
 2. Example documents, schema, and rules with tests
-3. Extraction, loading the law into the search, and CI: GitHub Actions and a `staging` branch (Mark)
+3. Extraction, loading the law into the search, and CI: GitHub Actions, without a separate `staging` branch (Mark)
 4. Agent, evaluated with the test cases
 5. UI
 6. CD once hosting is chosen, and final polish
+
+**Progress:** phase 1 is done. Phase 2 is done for the first group of documents. The landing page and a check view with example data (part of phase 5) are built. The trace tables are in place.
 
 If time runs out, drop the second group of documents first, then the vision model.
 
 ## Open points
 
-- [ ] Tax debt: the law asks for a certificate of the amount owed, but mentions a payment agreement only for pension premiums. Is handing it to a human enough?
+- [x] Tax debt: the law asks for a certificate of the amount owed, but mentions a payment agreement only for pension premiums. Is handing it to a human enough? **Decided:** any tax debt is `unclear` and goes to a human.
 - [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application.
 - [ ] Hosting and Terraform
-- [ ] Upload size limit and how long documents are kept
+- [ ] Upload size limit and how long documents are kept. The UI already limits a file to 5 MB.

@@ -1,6 +1,6 @@
 # tilaajavastuu-demo
 
-A demo that checks a subcontractor's documents against the Finnish Contractor's Liability Act (tilaajavastuulaki). The plan is in [PLAN.md](PLAN.md) and the backend, including the RAG API, is described in [app/README.md](app/README.md).
+A demo that checks a subcontractor's documents against the Finnish Contractor's Liability Act (tilaajavastuulaki). The plan is in [PLAN.md](PLAN.md) and the backend, including the RAG API, is described in [backend/README.md](backend/README.md).
 
 ## Claude's role
 

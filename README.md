@@ -4,7 +4,10 @@ A demo that checks a subcontractor's documents against the Finnish Contractor's 
 
 Before signing a contract, a contractor has to collect certain documents from its subcontractor, such as a tax debt certificate and proof of pension insurance. The user uploads these as PDFs, and the demo tells what is in order, what is missing or out of date, and which section of the law each result is based on.
 
-> **Status:** early development. The structure and plan are in place, but the features are not built yet.
+> **Status:** early development.
+>
+> - **Built:** the landing page and a check view with example data, the document schemas and check rules, made-up example PDFs, and the trace database.
+> - **Not built yet:** reading the PDFs, the agent, the law search and the connection between the UI and the backend.
 
 ## How it works
 
@@ -19,32 +22,56 @@ All companies and documents are made up. The demo is not legal advice.
 
 ## Quickstart
 
-You need [uv](https://docs.astral.sh/uv/), which also installs the right Python version.
+You need [uv](https://docs.astral.sh/uv/), which also installs the right Python version, [Docker](https://www.docker.com/) for the database and [Node.js](https://nodejs.org/) for the UI.
 
 ```bash
 git clone https://github.com/markusnieminen1/tilaajavastuu-demo.git
 cd tilaajavastuu-demo
+```
+
+Backend, at http://127.0.0.1:8000 (API docs at `/docs`):
+
+```bash
+cd backend
+docker compose up -d --wait    # PostgreSQL
+uv run alembic upgrade head    # create the tables
 uv run python -m app.main
 ```
 
-For now this only prints a greeting. Steps for the API, database and frontend will be added as they are built.
+Frontend, in another terminal. Vite prints the address:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The UI does not call the backend yet: it shows an example result.
+
+Tests: `uv run python -m pytest` in `backend/` and `npm test` in `frontend/`.
 
 ## Structure
 
 ```text
 .
-├── app/          # Backend: API, agent, rules and RAG
-├── frontend/     # React UI
-├── migrations/   # Database versions
-├── tests/        # Mirrors app/
-├── CLAUDE.md     # Instructions for Claude Code
-└── PLAN.md       # Plan and open points
+├── backend/
+│   ├── app/          # API, document schemas, rules, agent and RAG
+│   ├── examples/     # Made-up documents and the test cases
+│   ├── migrations/   # Database versions
+│   └── tests/        # Backend tests
+├── frontend/         # React UI
+├── CLAUDE.md         # Instructions for Claude Code
+└── PLAN.md           # Plan and open points
 ```
 
-Added when first needed: `data/` (law sources and sample PDFs), `evals/` (test cases and scoring) and `infra/` (Terraform).
+Added when first needed: `data/` (law sources), `evals/` (test cases and scoring) and `infra/` (Terraform).
 
-More detail: [backend](app/README.md), [frontend](frontend/README.md), [plan](PLAN.md).
+More detail:
+
+- [Plan](PLAN.md)
+- [Backend](backend/README.md), [backend plan](backend/PLAN.md) and [what each verdict needs](backend/DOCUMENTS.md)
+- [Frontend](frontend/README.md) and [frontend plan](frontend/PLAN.md)
 
 ## Tech
 
-Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript and React.
+Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript and React. LangGraph and pgvector are not added yet.
