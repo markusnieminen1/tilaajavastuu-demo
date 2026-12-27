@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CloseButton, Group, Text } from '@mantine/core'
 import { Dropzone, PDF_MIME_TYPE, type FileRejection } from '@mantine/dropzone'
+import { IconFileTypePdf } from '@tabler/icons-react'
 import classes from './FileUpload.module.css'
 
 const MAX_FILE_SIZE_MB = 5
@@ -44,8 +45,9 @@ export function FileUpload({ disabled, files, onChange }: FileUploadProps) {
         </Text>
       )}
       {files.map((file) => (
-        <Group key={file.name} justify="space-between" wrap="nowrap" mt="xs">
-          <Text size="sm" truncate>{file.name}</Text>
+        <Group key={file.name} gap="xs" wrap="nowrap" mt="xs">
+          <IconFileTypePdf className={classes.fileIcon} size={20} stroke={1.5} aria-hidden />
+          <Text size="sm" flex={1} truncate>{file.name}</Text>
           <CloseButton
             size="sm"
             aria-label={`Poista ${file.name}`}

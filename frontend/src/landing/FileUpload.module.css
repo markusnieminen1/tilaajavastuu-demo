@@ -12,3 +12,8 @@
     opacity: 0.5;
   }
 }
+
+.fileIcon {
+  flex-shrink: 0;
+  color: var(--mantine-color-gray-7);
+}
