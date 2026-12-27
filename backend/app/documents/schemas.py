@@ -3,7 +3,8 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, ClassVar, Generic, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
 
 T = TypeVar("T")
 Euros = Annotated[Decimal, Field(ge=0)]
@@ -72,6 +73,28 @@ class TradeRegisterExtract(Certificate):
     removed: Extracted[bool]
 
 
+class Extraction(BaseModel):
+    """What the extractor reads from a file."""
+
+    certificate: (
+        AccidentInsuranceCertificate
+        | TaxCertificate
+        | PensionInsuranceCertificate
+        | TradeRegisterExtract
+        | None
+    )
+
+
+class ModelCall(BaseModel):
+    """One answer of a model, as saved in the trace."""
+
+    output: dict
+    model: str
+    prompt_version: str
+    input_tokens: int
+    output_tokens: int
+
+
 class Upload(BaseModel):
     file: str
     check: FileCheck
@@ -97,7 +120,13 @@ class Verdict(StrEnum):
     PASSED = "passed"
 
 
-class RequirementResult(BaseModel):
+class ApiModel(BaseModel):
+    """Sent to the UI with camelCase keys."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class RequirementResult(ApiModel):
     name: str
     status: Status
     reason: str
@@ -105,7 +134,7 @@ class RequirementResult(BaseModel):
     source_file: str | None
 
 
-class RejectedFile(BaseModel):
+class RejectedFile(ApiModel):
     file: str
     reason: str
 
@@ -113,3 +142,17 @@ class RejectedFile(BaseModel):
 class CheckResult(BaseModel):
     requirements: list[RequirementResult]
     rejected_files: list[RejectedFile]
+
+
+class ExtractedValue(ApiModel):
+    file: str
+    field: str
+    value: str
+    requirement: str
+
+
+class RunResult(ApiModel):
+    verdict: Verdict
+    requirements: list[RequirementResult]
+    rejected_files: list[RejectedFile]
+    extracted_values: list[ExtractedValue]
