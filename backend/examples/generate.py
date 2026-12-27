@@ -6,6 +6,7 @@ from pathlib import Path
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen.canvas import Canvas
 
+from app.documents.display import LABELS
 from app.documents.schemas import DocumentType, TaxCertificateKind, Upload
 from examples.cases import CASES
 
@@ -21,23 +22,9 @@ TAX_TITLES = {
     TaxCertificateKind.TAXES_PAID: "Todistus verojen maksamisesta",
     TaxCertificateKind.TAX_DEBT: "Verovelkatodistus",
 }
-LABELS = {
-    "company_name": "Yritys",
-    "business_id": "Y-tunnus",
-    "issued_on": "Päiväys",
-    "insured": "Vakuutus otettu",
-    "valid_from": "Voimassa alkaen",
-    "valid_until": "Voimassa asti",
-    "until_further_notice": "Voimassa toistaiseksi",
+PDF_LABELS = LABELS | {
     "tax_debt": "Verovelka (EUR)",
-    "returns_missing": "Veroilmoituksia puuttuu",
-    "payment_arrangement": "Maksujärjestely",
     "unpaid_premiums": "Erääntyneet maksamattomat maksut (EUR)",
-    "payment_agreement": "Maksusopimus",
-    "bankruptcy": "Konkurssi",
-    "liquidation": "Selvitystila",
-    "restructuring": "Saneerausmenettely",
-    "removed": "Poistettu rekisteristä",
 }
 
 
@@ -63,7 +50,7 @@ def document_lines(upload: Upload) -> list[str]:
     fields = type(upload.certificate).model_fields
     return [issuer] + [
         f"{label}: {format_value(getattr(upload.certificate, name).value)}"
-        for name, label in LABELS.items()
+        for name, label in PDF_LABELS.items()
         if name in fields
     ]
 

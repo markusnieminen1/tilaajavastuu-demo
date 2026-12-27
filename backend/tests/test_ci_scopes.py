@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 
@@ -6,10 +7,16 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[2] / ".github" / "scripts" / "scopes.sh"
 
 
+def environment():
+    """Without GIT_DIR and the like, which would point every command at another repository."""
+    return {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+
+
 def git(repo, *args):
     identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
     command = ["git", "-C", str(repo), *identity, *args]
-    return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
+    result = subprocess.run(command, env=environment(), check=True, capture_output=True, text=True)
+    return result.stdout.strip()
 
 
 def commit(repo, path):
@@ -23,6 +30,7 @@ def scopes(repo, event, base_branch, base_commit):
     output = subprocess.run(
         ["bash", str(SCRIPT), event, base_branch, base_commit],
         cwd=repo,
+        env=environment(),
         check=True,
         capture_output=True,
         text=True,
@@ -66,3 +74,14 @@ def test_file_moved_out_of_a_folder_counts_as_a_change_there(repo):
 @pytest.mark.parametrize(("event", "base_branch"), [("pull_request", "main"), ("push", "")])
 def test_main_runs_everything(repo, event, base_branch):
     assert scopes(repo, event, base_branch, "") == (True, True, True)
+
+
+def test_commits_stay_in_the_temporary_repository(repo, tmp_path_factory, monkeypatch):
+    other = tmp_path_factory.mktemp("other")
+    git(other, "init", "-q")
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+
+    commit(repo, "backend/app.py")
+
+    assert git(repo, "log", "-1", "--format=%s") == "backend/app.py"
+    assert git(other, "rev-list", "--all") == ""

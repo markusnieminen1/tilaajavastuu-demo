@@ -62,16 +62,13 @@ class ClaudeReader:
             "type": "document",
             "source": {"type": "text", "media_type": "text/plain", "data": text},
         }
-        response = self.client.beta.messages.parse(
+        response = self.client.messages.parse(
             model=MODEL,
             max_tokens=16000,
             system=system,
             messages=[{"role": "user", "content": [document]}],
             output_config={"effort": "medium"},
             output_format=schema,
-            # A refused request is run again on a fallback model.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
         )
         if response.stop_reason != "end_turn" or response.parsed_output is None:
             raise ModelDidNotAnswer(response.stop_reason)

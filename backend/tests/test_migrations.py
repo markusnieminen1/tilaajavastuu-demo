@@ -1,37 +1,10 @@
-import uuid
-from pathlib import Path
-
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect, make_url, text
-from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import DBAPIError
 
-from app.config import database_url
-
-ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
-
-
-@pytest.fixture
-def engine(monkeypatch):
-    server = create_engine(database_url(), isolation_level="AUTOCOMMIT")
-    name = f"test_{uuid.uuid4().hex}"
-    try:
-        with server.connect() as connection:
-            connection.execute(text(f"CREATE DATABASE {name}"))
-    except OperationalError:
-        pytest.skip("PostgreSQL is not running: docker compose up -d")
-
-    url = make_url(database_url()).set(database=name).render_as_string(hide_password=False)
-    monkeypatch.setenv("DATABASE_URL", url)
-    command.upgrade(Config(ALEMBIC_INI), "head")
-    test_engine = create_engine(url)
-    yield test_engine
-
-    test_engine.dispose()
-    with server.connect() as connection:
-        connection.execute(text(f"DROP DATABASE {name}"))
-    server.dispose()
+from conftest import ALEMBIC_INI
 
 
 def add_event(connection):
