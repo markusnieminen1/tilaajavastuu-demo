@@ -22,8 +22,8 @@ All companies and documents are made up. The demo is not legal advice.
 You need [uv](https://docs.astral.sh/uv/), which also installs the right Python version.
 
 ```bash
-git clone https://github.com/markusnieminen1/tilaajavastuu-rag.git
-cd tilaajavastuu-rag
+git clone https://github.com/markusnieminen1/tilaajavastuu-demo.git
+cd tilaajavastuu-demo
 uv run python -m app.main
 ```
 
