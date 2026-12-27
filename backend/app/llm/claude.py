@@ -12,6 +12,7 @@ import anthropic
 from pydantic import BaseModel
 
 from app.documents.schemas import Extraction, FileCheck, ModelCall
+from app.llm.pricing import cost_usd
 
 MODEL = "claude-opus-5-6"
 VERIFIER_MODEL = "claude-sonnet-5-6"
@@ -51,6 +52,21 @@ class ModelDidNotAnswer(Exception):
     pass
 
 
+def token_counts(usage: anthropic.types.Usage) -> dict[str, int]:
+    written = usage.cache_creation
+    # Without the split by lifetime, a cache write has the default five minutes
+    five_minutes = (
+        written.ephemeral_5m_input_tokens if written else usage.cache_creation_input_tokens
+    )
+    return {
+        "input_tokens": usage.input_tokens,
+        "output_tokens": usage.output_tokens,
+        "cache_write_5m_tokens": five_minutes or 0,
+        "cache_write_1h_tokens": written.ephemeral_1h_input_tokens if written else 0,
+        "cache_read_tokens": usage.cache_read_input_tokens or 0,
+    }
+
+
 class ClaudeReader:
     model = MODEL
 
@@ -83,9 +99,9 @@ class ClaudeReader:
             output=answer.model_dump(mode="json"),
             model=response.model,
             prompt_version=PROMPT_VERSION,
-            input_tokens=response.usage.input_tokens,
-            output_tokens=response.usage.output_tokens,
+            **token_counts(response.usage),
         )
+        call.cost_usd = cost_usd(call)
         return answer, call
 
 

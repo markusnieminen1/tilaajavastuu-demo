@@ -6,13 +6,14 @@ The edges are fixed, so a model can neither skip the check nor change it.
 from collections.abc import Callable
 from datetime import date
 from hashlib import sha256
-from operator import or_
+from operator import add, or_
 from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
 from app.agent.results import build_result
+from app.agent.usage import summarize_usage
 from app.documents.reading import read_text
 from app.documents.schemas import ModelCall, Upload
 
@@ -22,6 +23,7 @@ class State(TypedDict):
     check_date: date
     texts: dict[str, str]
     certificates: Annotated[dict, or_]
+    calls: Annotated[list[ModelCall], add]
     checks: dict
 
 
@@ -42,7 +44,7 @@ def build_graph(reader, record: Callable[[str, dict], None]):
     def extract(task: dict):
         extraction, call = reader.extract(task["text"])
         record_call(record, task["file"], "extractor", call)
-        return {"certificates": {task["file"]: extraction.certificate}}
+        return {"certificates": {task["file"]: extraction.certificate}, "calls": [call]}
 
     def fan_out(state: State):
         return [Send("extract", {"file": name, "text": text}) for name, text in state["texts"].items()]
@@ -54,6 +56,7 @@ def build_graph(reader, record: Callable[[str, dict], None]):
             for name in state["files"]
         ]
         result = build_result(uploads, state["check_date"])
+        result.usage = summarize_usage(state["calls"])
         for requirement in result.requirements:
             record("requirement", requirement.model_dump(mode="json", by_alias=True))
         record("finished", result.model_dump(mode="json", by_alias=True))

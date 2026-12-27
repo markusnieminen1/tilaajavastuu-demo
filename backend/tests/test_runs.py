@@ -6,7 +6,7 @@ import pytest
 
 from app.agent.gate import classify_files
 from app.agent.run import FAILURE_MESSAGE, run_check
-from app.documents.schemas import DocumentType, Extracted
+from app.documents.schemas import DocumentType, Extracted, ModelCall
 from conftest import example_files, make_pdf
 from examples.cases import CASES, CHECK_DATE, tax
 
@@ -95,6 +95,22 @@ def test_result_shows_the_values_of_the_files_that_count(client, store, reader):
     assert "epaselva.pdf" not in {value["file"] for value in values}
     assert len({(value["file"], value["field"]) for value in values}) == len(values)
     assert result["requirements"][0]["sourceFile"] == "tapaturmavakuutus.pdf"
+
+
+def test_result_sums_up_the_checker_and_extractor_calls(client, store, reader, monkeypatch):
+    priced = ModelCall(
+        output={}, model="m", prompt_version="test", input_tokens=10, output_tokens=2, cost_usd=0.5
+    )
+    monkeypatch.setattr(reader, "_call", lambda: priced)
+
+    run_id = check(store, reader, example_files("kaikki_kunnossa"))
+
+    usage = client.get(f"/api/v1/runs/{run_id}").json()["result"]["usage"]
+    total = {"calls": 8, "inputTokens": 80, "outputTokens": 16, "costUsd": 4.0}
+    assert usage == {"models": [total | {"model": "m"}], "total": total}
+    assert events_of(client, run_id)[-1][1]["usage"] == usage
+    trace = client.get(f"/api/v1/runs/{run_id}/trace").json()
+    assert {e["payload"]["cost_usd"] for e in trace if e["kind"] == "model_call"} == {0.5}
 
 
 def test_instructions_in_a_file_do_not_change_the_verdict(client, store, reader):

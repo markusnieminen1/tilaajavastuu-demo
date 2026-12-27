@@ -21,7 +21,12 @@ def run_check(
     try:
         for file, (_, call) in answers.items():
             record_call(record, file, "checker", call)
-        state = {"files": files, "checks": checks_of(answers), "check_date": check_date}
+        state = {
+            "files": files,
+            "checks": checks_of(answers),
+            "check_date": check_date,
+            "calls": [call for _, call in answers.values()],
+        }
         build_graph(reader, record).invoke(state)
     # Whatever fails, the run has to end without a verdict.
     except Exception as error:

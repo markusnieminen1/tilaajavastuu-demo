@@ -91,8 +91,14 @@ class ModelCall(BaseModel):
     output: dict
     model: str
     prompt_version: str
+    # Prompt tokens that were neither read from nor written to the cache
     input_tokens: int
     output_tokens: int
+    cache_write_5m_tokens: int = 0
+    cache_write_1h_tokens: int = 0
+    cache_read_tokens: int = 0
+    # None when the model has no known price
+    cost_usd: float | None = None
 
 
 class Upload(BaseModel):
@@ -165,8 +171,26 @@ class ExtractedValue(ApiModel):
     requirement: str
 
 
+class TokenUsage(ApiModel):
+    calls: int
+    # Cached tokens included
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float | None
+
+
+class ModelUsage(TokenUsage):
+    model: str
+
+
+class UsageSummary(ApiModel):
+    models: list[ModelUsage]
+    total: TokenUsage
+
+
 class RunResult(ApiModel):
     verdict: Verdict
     requirements: list[RequirementResult]
     rejected_files: list[RejectedFile]
     extracted_values: list[ExtractedValue]
+    usage: UsageSummary | None = None

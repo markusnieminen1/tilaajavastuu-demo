@@ -70,7 +70,7 @@ Each run saves enough to show why it ended in its verdict:
 - **Run:** times, verdict, code version
 - **Files:** name, hash, text layer or vision model
 - **Steps:** name, times, status, error
-- **Model calls:** model, prompt version, output, tokens
+- **Model calls:** model, prompt version, output, tokens, estimated cost
 - **Results:** extracted fields with confidence, rule inputs and results, sources used
 - **Afterwards:** questions, answers and human decisions
 

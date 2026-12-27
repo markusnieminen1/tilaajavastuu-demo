@@ -61,12 +61,14 @@ More: [backend plan](PLAN.md) and [what each verdict needs](DOCUMENTS.md).
 |---|---|
 | `POST /api/v1/runs` | Form field `files` (PDFs). Classifies each file, then returns the run id |
 | `GET /api/v1/runs/{id}/events` | Server-sent events `step`, `requirement`, `finished` and `failed`, replayed from the start |
-| `GET /api/v1/runs/{id}` | Status and result. Each requirement lists its `checks` with an explanation |
+| `GET /api/v1/runs/{id}` | Status and result. Each requirement lists its `checks` with an explanation, and `usage` sums the model calls, tokens and estimated cost |
 | `GET /api/v1/runs/{id}/trace` | Every saved event of the run |
 
 Every upload is assumed to be for a contract the law covers, so the 4 § limits are not asked about.
 
 An upload takes at most 10 files of 5 MB and 10 pages each, with different names. Only the tax, pension, accident insurance and trade register documents are taken, at most one of each. A wrong, unreadable or second document refuses the whole upload (`422`, one line per file), so the request takes as long as the checker's answers. A refusal that concerns particular files (also `413` and `415`) lists them in `files: [{file, reason}]` next to `detail`. A doubtful reading is let through and ends up `unclear`. If the files cannot be classified, the answer is `503`. A run that is cut off by a server restart stays `running`.
+
+`usage` has the calls, input and output tokens and `costUsd` of each model, and their total. The cost is an estimate from the list prices in `llm/pricing.py`, and `null` for a model without one. Each `model_call` in the trace has its own cost and cache tokens. Calls that gave no usable answer are billed by Anthropic but not saved, and neither are the checker's calls for a refused upload.
 
 ## Module boundaries
 
