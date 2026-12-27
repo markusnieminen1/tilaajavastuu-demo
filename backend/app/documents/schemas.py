@@ -126,12 +126,25 @@ class ApiModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+class RuleCheck(ApiModel):
+    """One thing a requirement was checked for, explained to the user."""
+
+    label: str
+    status: Status
+    explanation: str
+    # None for the demo's own checks
+    section: str | None = None
+    # The requirement's reason when this check decides it
+    reason: str = Field(default="", exclude=True)
+
+
 class RequirementResult(ApiModel):
     name: str
     status: Status
     reason: str
     section: str
     source_file: str | None
+    checks: list[RuleCheck]
 
 
 class RejectedFile(ApiModel):

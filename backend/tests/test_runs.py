@@ -69,6 +69,7 @@ def test_events_come_in_order_and_replay(client, store, reader):
     assert [data["completedSteps"] for _, data in events[:2]] == [1, 2]
     assert [data["name"] for _, data in events[2:6]] == REQUIREMENT_NAMES
     assert events[-1][1]["requirements"] == [data for _, data in events[2:6]]
+    assert set(events[2][1]["checks"][0]) == {"label", "status", "explanation", "section"}
     assert events_of(client, run_id) == events
 
 

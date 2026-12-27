@@ -6,7 +6,7 @@ from pathlib import Path
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen.canvas import Canvas
 
-from app.documents.display import LABELS
+from app.rules.display import LABELS
 from app.documents.schemas import DocumentType, TaxCertificateKind, Upload
 from examples.cases import CASES
 

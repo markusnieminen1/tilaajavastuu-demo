@@ -5,11 +5,12 @@ from app.documents.schemas import (
     DocumentType,
     RejectedFile,
     RequirementResult,
+    RuleCheck,
     Status,
     Upload,
     Verdict,
 )
-from app.rules.common import judge_certificate, read
+from app.rules.common import LAW, PASSED, judge_certificate, read, rule_check, shown
 from app.rules.legitimacy import Legitimacy, judge_file
 from app.rules.requirements import REQUIREMENTS, Requirement
 
@@ -22,12 +23,39 @@ def can_be_judged(upload: Upload) -> bool:
     return any(requirement.document_type in claimed_types(upload) for requirement in REQUIREMENTS)
 
 
+def check_found(requirement: Requirement, upload: Upload | None) -> RuleCheck:
+    if upload is None:
+        outcome = Status.MISSING, "Hyväksyttävää todistusta ei löytynyt tiedostoista."
+        explanation = outcome[1]
+    else:
+        outcome = PASSED
+        explanation = f"Todistus löytyi tiedostosta {upload.file}."
+    return rule_check("Todistus löytyi", outcome, explanation, f"{LAW}, {requirement.section}")
+
+
+def check_issuer(upload: Upload) -> RuleCheck:
+    explanation = shown("issuer", upload.check.issuer)
+    return rule_check("Antaja voi antaa tällaisen todistuksen", PASSED, explanation)
+
+
+def check_doubt(upload: Upload, why: str) -> RuleCheck:
+    explanation = (
+        f"Tiedosto {upload.file}: {why} "
+        f"{shown('document_type', upload.check.document_type)} "
+        f"{shown('issuer', upload.check.issuer)}"
+    )
+    label = "Tiedoston tyyppi ja antaja on varmistettu"
+    return rule_check(label, (Status.UNCLEAR, why), explanation)
+
+
 def judge_accepted(
     requirement: Requirement, upload: Upload | None, check_date: date
-) -> tuple[Status, str, str | None]:
+) -> tuple[Status, str, list[RuleCheck]]:
+    found = check_found(requirement, upload)
     if upload is None:
-        return Status.MISSING, "Hyväksyttävää todistusta ei löytynyt tiedostoista.", None
-    return (*judge_certificate(upload.certificate, check_date, requirement.judge), upload.file)
+        return found.status, found.reason, [found]
+    status, reason, checks = judge_certificate(upload.certificate, check_date, requirement.judge)
+    return status, reason, [found, check_issuer(upload), *checks]
 
 
 def check_requirement(
@@ -38,17 +66,25 @@ def check_requirement(
 ) -> RequirementResult:
     # The upload gate lets in at most one accepted file of a type.
     of_type = (u for u in accepted if u.certificate.document_type == requirement.document_type)
-    status, reason, file = judge_accepted(requirement, next(of_type, None), check_date)
+    upload = next(of_type, None)
+    status, reason, checks = judge_accepted(requirement, upload, check_date)
+    file = upload.file if upload else None
     doubts = [(u, why) for u, why in doubtful if requirement.document_type in claimed_types(u)]
+    if doubts:
+        # A doubtful file was found, so the document is not simply missing.
+        if upload is None:
+            checks = []
+        checks += [check_doubt(u, why) for u, why in doubts]
     if doubts and status != Status.FAILED:
-        upload, reason = doubts[0]
-        status, file = Status.UNCLEAR, upload.file
+        doubtful_upload, reason = doubts[0]
+        status, file = Status.UNCLEAR, doubtful_upload.file
     return RequirementResult(
         name=requirement.name,
         status=status,
         reason=reason,
-        section=f"Laki 1233/2006, {requirement.section}",
+        section=f"{LAW}, {requirement.section}",
         source_file=file,
+        checks=checks,
     )
 
 
@@ -57,12 +93,22 @@ def business_ids_differ(uploads: list[Upload]) -> bool:
     return len(ids - {None}) > 1
 
 
-def flag_mismatch(result: RequirementResult) -> RequirementResult:
-    if result.status != Status.PASSED:
-        return result
-    return result.model_copy(
-        update={"status": Status.UNCLEAR, "reason": "Asiakirjojen Y-tunnukset eivät täsmää."}
+def check_matching_ids(uploads: list[Upload]) -> RuleCheck:
+    ids = ", ".join(
+        f"{upload.file} {read(upload.certificate.business_id)}"
+        for upload in uploads
+        if read(upload.certificate.business_id)
     )
+    outcome = Status.UNCLEAR, "Asiakirjojen Y-tunnukset eivät täsmää."
+    explanation = f"Asiakirjoissa on eri Y-tunnukset: {ids}."
+    return rule_check("Y-tunnukset täsmäävät", outcome, explanation)
+
+
+def flag_mismatch(result: RequirementResult, mismatch: RuleCheck) -> RequirementResult:
+    changes = {"checks": [*result.checks, mismatch]}
+    if result.status == Status.PASSED:
+        changes |= {"status": mismatch.status, "reason": mismatch.reason}
+    return result.model_copy(update=changes)
 
 
 def check_uploads(uploads: list[Upload], check_date: date) -> CheckResult:
@@ -81,7 +127,12 @@ def check_uploads(uploads: list[Upload], check_date: date) -> CheckResult:
         for requirement in REQUIREMENTS
     ]
     if business_ids_differ(accepted):
-        results = [flag_mismatch(result) for result in results]
+        mismatch = check_matching_ids(accepted)
+        accepted_types = {upload.certificate.document_type for upload in accepted}
+        results = [
+            flag_mismatch(result, mismatch) if requirement.document_type in accepted_types else result
+            for requirement, result in zip(REQUIREMENTS, results)
+        ]
     return CheckResult(requirements=results, rejected_files=rejected)
 
 

@@ -7,6 +7,7 @@ What each verdict needs from the uploaded files. The rules in `app/rules/` follo
 | Fields read from a file | `app/documents/schemas.py` |
 | Judging a file and the issuer lists | `app/rules/legitimacy.py` |
 | Refusing an upload | `app/rules/gate.py` |
+| Finnish value texts used in explanations | `app/rules/display.py` |
 | Rules per document | `app/rules/requirements.py` |
 | Date, age and confidence (limit 0.8, a placeholder) | `app/rules/common.py` |
 | Y-tunnus check, verdict | `app/rules/check.py` |
@@ -50,6 +51,10 @@ The lists live in code. Pension funds and foundations are not on them yet. A dou
 This checks what a file **claims**, not that it is genuine: a well-made forgery passes. The result should say so.
 
 Example documents stay made up: invented insurers added to the lists for the demo, a large ESIMERKKI watermark and no logos on anything naming an authority.
+
+## Explanations
+
+Each requirement lists its checks in this order: document found, issuer, date, age (7 §), Y-tunnus, the content rules, then any doubtful file and Y-tunnus mismatch. Code writes each explanation from the extracted values. The first check from date to content that does not pass decides the status, so a later check can pass while the requirement fails. Only checks of what the law asks for name a section.
 
 ## For every accepted document
 

@@ -3,9 +3,11 @@
 from datetime import date
 from decimal import Decimal
 
-from app.documents.schemas import TaxCertificateKind
+from app.documents.schemas import DocumentType, TaxCertificateKind
 
 LABELS = {
+    "document_type": "Asiakirjan tyyppi",
+    "issuer": "Antaja",
     "company_name": "Yritys",
     "business_id": "Y-tunnus",
     "issued_on": "Päiväys",
@@ -30,6 +32,15 @@ TAX_KINDS = {
 }
 
 
+TYPE_NAMES = {
+    DocumentType.ACCIDENT_INSURANCE: "Tapaturmavakuutustodistus",
+    DocumentType.TAX: "Verotodistus",
+    DocumentType.PENSION_INSURANCE: "Työeläkevakuutustodistus",
+    DocumentType.TRADE_REGISTER: "Kaupparekisteriote",
+    DocumentType.OTHER: "Muu asiakirja",
+}
+
+
 def display_value(value) -> str:
     if isinstance(value, bool):
         return "Kyllä" if value else "Ei"
@@ -39,4 +50,6 @@ def display_value(value) -> str:
         return f"{value:,.2f} €".replace(",", " ").replace(".", ",")
     if isinstance(value, TaxCertificateKind):
         return TAX_KINDS[value]
+    if isinstance(value, DocumentType):
+        return TYPE_NAMES[value]
     return str(value)

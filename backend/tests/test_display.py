@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.documents.display import display_value
+from app.rules.display import display_value
 from app.documents.schemas import TaxCertificateKind
 
 

@@ -15,7 +15,7 @@ upload → classify → read → extract → check rules → save result → que
 2. **Read:** take the text layer of each PDF. A file without one is refused at upload until a vision model is built.
 3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence.
 4. **Check:** a mandatory graph step runs every rule. The model can't skip it or change its result.
-5. **Result:** the statuses, extracted values and legal basis of each requirement.
+5. **Result:** the statuses, extracted values and legal basis of each requirement, and each check made with an explanation that code writes from the values.
 
 ## API
 
@@ -32,7 +32,7 @@ The result also lists rejected files, which the UI does not show yet. Field name
 
 ## Rules
 
-One pure function per requirement. It takes the extracted data and the check date, and returns a status, a reason and a section.
+One pure function per requirement. It takes the extracted data and the check date, and returns its checks in order. The first check that does not pass gives the status and reason.
 
 | Requirement | Passes when | Section |
 |---|---|---|

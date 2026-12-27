@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.documents.display import LABELS, display_value
+from app.rules.display import LABELS, display_value
 from app.documents.schemas import ExtractedValue, RunResult, Upload
 from app.rules.check import check_uploads, get_verdict
 from app.rules.requirements import REQUIREMENTS

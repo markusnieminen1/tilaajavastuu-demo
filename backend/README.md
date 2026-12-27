@@ -61,7 +61,7 @@ More: [backend plan](PLAN.md) and [what each verdict needs](DOCUMENTS.md).
 |---|---|
 | `POST /api/v1/runs` | Form field `files` (PDFs). Classifies each file, then returns the run id |
 | `GET /api/v1/runs/{id}/events` | Server-sent events `step`, `requirement`, `finished` and `failed`, replayed from the start |
-| `GET /api/v1/runs/{id}` | Status and result |
+| `GET /api/v1/runs/{id}` | Status and result. Each requirement lists its `checks` with an explanation |
 | `GET /api/v1/runs/{id}/trace` | Every saved event of the run |
 
 Every upload is assumed to be for a contract the law covers, so the 4 § limits are not asked about.
