@@ -39,7 +39,7 @@ def accident_insurance(**values) -> Upload:
     fields = common_fields() | {
         "insured": sure(True),
         "valid_from": sure(date(2026, 1, 1)),
-        "valid_until": sure(date(2026, 12, 31)),
+        "valid_until": sure(date(2027, 12, 31)),
         "until_further_notice": sure(False),
     }
     certificate = AccidentInsuranceCertificate(**fields | wrap(values))

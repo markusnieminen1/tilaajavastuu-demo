@@ -48,6 +48,12 @@ def test_case(case, verdict):
     assert get_verdict(check_uploads(CASES[case], CHECK_DATE).requirements) == verdict
 
 
+def test_all_in_order_case_still_passes_on_the_demo_deadline():
+    result = check_uploads(CASES["kaikki_kunnossa"], date(2027, 1, 17))
+
+    assert get_verdict(result.requirements) == Verdict.PASSED
+
+
 def test_rejected_file_is_listed_and_not_used():
     result = check_uploads(complete_uploads(tax=WRONG_ISSUER_TAX), CHECK_DATE)
 
