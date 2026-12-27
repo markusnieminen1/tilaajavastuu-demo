@@ -5,6 +5,7 @@ import { IconFileTypePdf } from '@tabler/icons-react'
 import classes from './FileUpload.module.css'
 
 const MAX_FILE_SIZE_MB = 5
+const MAX_FILE_COUNT = 10
 
 type FileUploadProps = {
   disabled: boolean
@@ -13,14 +14,23 @@ type FileUploadProps = {
 }
 
 export function FileUpload({ disabled, files, onChange }: FileUploadProps) {
-  const [hasRejectedFiles, setHasRejectedFiles] = useState(false)
+  const [rejection, setRejection] = useState<string | null>(null)
 
   function addFiles(newFiles: File[], rejections: FileRejection[]) {
-    setHasRejectedFiles(rejections.length > 0)
-    if (rejections.length > 0) return
+    if (rejections.length > 0) {
+      setRejection(`Vain PDF-tiedostot, enintään ${MAX_FILE_SIZE_MB} Mt.`)
+      return
+    }
 
     const newNames = newFiles.map((file) => file.name)
-    onChange([...files.filter((file) => !newNames.includes(file.name)), ...newFiles])
+    const allFiles = [...files.filter((file) => !newNames.includes(file.name)), ...newFiles]
+    if (allFiles.length > MAX_FILE_COUNT) {
+      setRejection(`Enintään ${MAX_FILE_COUNT} tiedostoa.`)
+      return
+    }
+
+    setRejection(null)
+    onChange(allFiles)
   }
 
   return (
@@ -39,9 +49,9 @@ export function FileUpload({ disabled, files, onChange }: FileUploadProps) {
       <Text c="gray.7" size="sm" mt="xs">
         Älä lataa Demoon tiedostoja, jotka sisältävät yksityistä tietoa.
       </Text>
-      {hasRejectedFiles && (
+      {rejection && (
         <Text role="alert" size="sm" mt="xs">
-          Tiedostoja ei lisätty. Vain PDF-tiedostot, enintään {MAX_FILE_SIZE_MB} Mt.
+          Tiedostoja ei lisätty. {rejection}
         </Text>
       )}
       {files.map((file) => (

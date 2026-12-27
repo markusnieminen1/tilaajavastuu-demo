@@ -1,6 +1,6 @@
 # Frontend plan
 
-This covers the landing page. The first version of the check view is described under [Check view](#check-view).
+This covers the landing page. The check view is described under [Check view](#check-view).
 
 ## Rules
 
@@ -43,7 +43,7 @@ One page, split into two halves by a line. On a narrow screen the halves stack.
 - No contract type is preselected.
 - Changing the type clears the checkbox. It also clears the chosen files.
 - **Tarkista asiakirjat** starts the check and stays disabled until a file is added.
-- A file can be at most 5 MB.
+- A file can be at most 5 MB, and there can be at most 10 files.
 
 The limits come from section 4 of the act. The check is one small function, and the backend repeats it.
 
@@ -54,17 +54,18 @@ The limits come from section 4 of the act. The check is one small function, and 
 - Checking the box shows the message and disables upload. Unchecking reverses both.
 - Changing the type clears the checkbox.
 - Only PDF files are accepted.
+- 10 files are accepted and an 11th is not.
 
 ## Check view
 
-Built with example data (`mockCheck.ts`).
+The check button creates one run in the backend. The view follows its events and closes the connection when the run ends or the user leaves.
 
 - A heading shows the current step, then the verdict: *Puutteita*, *Tarkista käsin* or *Kunnossa*.
 - The requirements appear one by one, each with its status, reason, section and source file.
-- The extracted values are listed under the result, and **Palaa alkuun** returns to the start.
-- A note says the result is an example and the files were not read.
-
-Still to add: rejected files with their reason, that only four requirements are checked, and that a file's authenticity is not verified.
+- Rejected files are listed with their reason, then the extracted values. **Palaa alkuun** returns to the start.
+- A note says that only four requirements are checked and that a file's authenticity is not verified.
+- A rejected upload, a failed run or a lost connection shows *Tarkistus epäonnistui* with the reason and no verdict.
+- The statuses and the verdict come from the backend.
 
 ## Open points
 

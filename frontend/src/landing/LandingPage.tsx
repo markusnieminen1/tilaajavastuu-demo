@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Box, Button, Checkbox, Divider, Flex, Radio, Stack, Text } from '@mantine/core'
+import type { CheckRequest } from '../check/runCheck'
 import { getUploadState, type ContractType } from '../lib/applicability'
 import { FileUpload } from './FileUpload'
 
@@ -9,7 +10,7 @@ const limitLabels: Record<ContractType, string> = {
 }
 
 type LandingPageProps = {
-  onCheck: (files: File[]) => void
+  onCheck: (request: CheckRequest) => void
 }
 
 export function LandingPage({ onCheck }: LandingPageProps) {
@@ -62,7 +63,7 @@ export function LandingPage({ onCheck }: LandingPageProps) {
         <Button
           mt="md"
           disabled={isUploadDisabled || files.length === 0}
-          onClick={() => onCheck(files)}
+          onClick={() => contractType && onCheck({ contractType, files })}
         >
           Tarkista asiakirjat
         </Button>

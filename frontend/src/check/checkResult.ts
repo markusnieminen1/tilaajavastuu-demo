@@ -16,13 +16,20 @@ export type ExtractedValue = {
   requirement: string
 }
 
+export type RejectedFile = {
+  file: string
+  reason: string
+}
+
 export type CheckProgress = {
   completedSteps: number
   requirements: Requirement[]
 }
 
 export type CheckResult = {
+  verdict: Verdict
   requirements: Requirement[]
+  rejectedFiles: RejectedFile[]
   extractedValues: ExtractedValue[]
 }
 
@@ -35,11 +42,3 @@ export const requirementNames = [
   'Eläkevakuutus',
   'Kaupparekisteriote',
 ]
-
-export function getVerdict(requirements: Requirement[]): Verdict {
-  const statuses = requirements.map((requirement) => requirement.status)
-
-  if (statuses.includes('failed') || statuses.includes('missing')) return 'incomplete'
-  if (statuses.includes('unclear')) return 'unclear'
-  return 'passed'
-}
