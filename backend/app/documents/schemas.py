@@ -109,7 +109,7 @@ class Upload(BaseModel):
 
 class Status(StrEnum):
     FAILED = "failed"
-    MISSING = "missing"
+    NOT_CHECKED = "not_checked"
     UNCLEAR = "unclear"
     PASSED = "passed"
 
@@ -118,6 +118,7 @@ class Verdict(StrEnum):
     INCOMPLETE = "incomplete"
     UNCLEAR = "unclear"
     PASSED = "passed"
+    NOT_CHECKED = "not_checked"
 
 
 class ApiModel(BaseModel):

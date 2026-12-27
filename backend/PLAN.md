@@ -43,9 +43,9 @@ One pure function per requirement. It takes the extracted data and the check dat
 
 - **Legitimacy:** a file of the wrong type or from the wrong issuer refuses the upload.
 - **Also checked:** accident insurance must be valid on the check day. A trade register entry for bankruptcy, liquidation or restructuring is `unclear`, and removal is `failed`. Missing tax returns are `unclear`.
-- **For every document:** not found is `missing`, and over three months old is `failed` (7 §).
+- **For every document:** not uploaded is `not_checked`, and over three months old is `failed` (7 §).
 - **Our own checks:** low confidence, a missing value or business IDs that don't match are `unclear`.
-- **Verdict:** any `failed` or `missing` gives `incomplete`, otherwise any `unclear` gives `unclear`, otherwise `passed`.
+- **Verdict:** any `failed` gives `incomplete`, otherwise any `unclear` gives `unclear`, otherwise any `passed` gives `passed`, otherwise `not_checked`.
 - **Applicability (4 §):** not checked. If documents are uploaded, the law is assumed to concern the contract, so its limits are not asked about.
 
 The sections come from Finlex's English translation (up to 70/2017). According to Edilex's amendment list, later changes only touch 3, 10 and 12 §. Check the current Finnish text when coding each rule.
@@ -98,7 +98,7 @@ If time runs out, drop from the end.
 
 ## Tests
 
-- **Rules:** pass, fail, missing and unclear for each, and the boundaries, such as exactly three months.
+- **Rules:** pass, fail, unclear and not checked for each, and the boundaries, such as exactly three months.
 - **Flow:** every rule runs, events arrive in order, and a failed step gives no verdict. Model calls are replaced with fixed answers.
 - **Uploads:** wrong type, too large, broken PDF, and a PDF that tries to instruct the model.
 - **Model quality:** measured separately with the root plan's test cases.

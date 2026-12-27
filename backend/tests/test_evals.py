@@ -16,9 +16,17 @@ def test_right_answers_have_no_mismatches(reader, case):
 def test_wrong_result_is_reported(reader):
     result = run.run_case(reader, "kaikki_kunnossa")
 
-    mismatches = run.result_mismatches("tapaturmavakuutus_puuttuu", result)
+    mismatches = run.result_mismatches("vanhentunut_todistus", result)
 
     assert "verdict: expected incomplete, got passed" in mismatches
+
+
+def test_checked_requirement_that_should_not_be_is_reported(reader):
+    result = run.run_case(reader, "kaikki_kunnossa")
+
+    assert run.result_mismatches("tapaturmavakuutus_puuttuu", result) == [
+        "Tapaturmavakuutus: expected not_checked, got passed"
+    ]
 
 
 def test_each_document_is_read_once(reader):

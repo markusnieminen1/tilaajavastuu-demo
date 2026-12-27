@@ -2,7 +2,7 @@
 
 **Goal:** a demo for the Destia AI Engineer application. Deadline 17 January 2027.
 
-**Idea:** the user uploads a subcontractor's PDF documents, and an agent tells whether the duty to check under the Contractor's Liability Act (1233/2006) is met, what is missing, and which section each result is based on. The model reads, code decides.
+**Idea:** the user uploads a subcontractor's PDF documents, and an agent tells whether the duty to check under the Contractor's Liability Act (1233/2006) is met, what was not checked, and which section each result is based on. The model reads, code decides.
 
 ## Flow
 
@@ -30,7 +30,7 @@ The same cases are used to evaluate the agent.
 |---|---|---|
 | Everything in order | Pass | 5 §, 5 a § |
 | Certificate over 3 months old | Fail | 7 § |
-| Accident insurance missing | Fail | 5 a § |
+| Accident insurance missing | Pass for the uploaded documents, accident insurance not checked | 5 a § |
 | Unpaid pension premiums, payment agreement made | Pass | 5 § subsection 1(4) |
 | Tax debt, payment arrangement | Unclear, to a human (see open points) | 5 § subsection 1(3) |
 | Business IDs don't match | Unclear, to a human | Our own check |

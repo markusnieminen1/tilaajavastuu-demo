@@ -18,7 +18,7 @@ export function RequirementList({ requirements }: RequirementListProps) {
           <Accordion.Item key={name} value={name}>
             <Accordion.Control disabled={!requirement} opacity={1}>
               <Group justify="space-between" wrap="nowrap" pr="md">
-                {name}
+                <Text c={requirement?.status === 'not_checked' ? 'gray.7' : undefined}>{name}</Text>
                 {requirement
                   ? <StatusLabel status={requirement.status} />
                   : <Skeleton w={80} h={12} />}
@@ -37,7 +37,7 @@ function RequirementDetails({ requirement }: { requirement: Requirement }) {
   const isExplainedByCheck = checks.some((check) => check.explanation === reason)
 
   return (
-    <Accordion.Panel>
+    <Accordion.Panel c={status === 'not_checked' ? 'gray.7' : undefined}>
       {status !== 'passed' && !isExplainedByCheck && <Text mb="md">{reason}</Text>}
       <List listStyleType="none" spacing="md" styles={{ itemWrapper: { display: 'block' } }}>
         {checks.map((check) => (
@@ -69,8 +69,8 @@ function StatusLabel({ status }: { status: RequirementStatus }) {
   switch (status) {
     case 'failed':
       return <Badge flex="none" className={classes.fadeIn} variant="outline" color="dark" tt="none">Ei kunnossa</Badge>
-    case 'missing':
-      return <Badge flex="none" className={classes.fadeIn} variant="outline" color="dark" tt="none">Puuttuu</Badge>
+    case 'not_checked':
+      return <Text className={classes.fadeIn} size="sm" c="gray.7" fs="italic">Ei tarkistettu</Text>
     case 'unclear':
       return <Badge flex="none" className={classes.fadeIn} variant="outline" color="gray" tt="none">Tarkista käsin</Badge>
     case 'passed':

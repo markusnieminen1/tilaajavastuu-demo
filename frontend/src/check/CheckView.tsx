@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Box, Button, Stack, Text, Title } from '@mantine/core'
-import { stepTitles, type CheckProgress, type CheckResult, type Verdict } from './checkResult'
+import {
+  requirementNames, stepTitles, type CheckProgress, type CheckResult, type Verdict,
+} from './checkResult'
 import classes from './CheckView.module.css'
 import { ExtractedValues } from './ExtractedValues'
 import { RejectedFiles } from './RejectedFiles'
@@ -12,6 +14,19 @@ const verdictTitles: Record<Verdict, string> = {
   incomplete: 'Puutteita',
   unclear: 'Tarkista käsin',
   passed: 'Kunnossa',
+  not_checked: 'Mitään ei tarkistettu',
+}
+
+function countChecked({ requirements }: CheckResult) {
+  return requirements.filter((requirement) => requirement.status !== 'not_checked').length
+}
+
+// A pass of a partial set must not read as a pass of all requirements
+function verdictTitle(result: CheckResult) {
+  if (result.verdict === 'passed' && countChecked(result) < requirementNames.length) {
+    return 'Tarkistetut kunnossa'
+  }
+  return verdictTitles[result.verdict]
 }
 
 type CheckViewProps = {
@@ -49,13 +64,18 @@ export function CheckView({ run, onReturn, onChangeFiles }: CheckViewProps) {
     )
   }
 
-  const title = result ? verdictTitles[result.verdict] : stepTitles[progress.completedSteps]
+  const title = result ? verdictTitle(result) : stepTitles[progress.completedSteps]
 
   return (
     <Box py="xl">
       <Title order={2} aria-live="polite">
         <span key={title} className={classes.fadeIn}>{title}</span>
       </Title>
+      {result && countChecked(result) < requirementNames.length && (
+        <Text className={classes.fadeIn} fw={600}>
+          {countChecked(result)}/{requirementNames.length} vaatimusta tarkistettu
+        </Text>
+      )}
       <Box mih={25} mt="xs" mb="lg">
         {result
           ? (

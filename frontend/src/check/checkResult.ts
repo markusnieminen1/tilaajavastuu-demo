@@ -1,5 +1,5 @@
-export type RequirementStatus = 'failed' | 'missing' | 'unclear' | 'passed'
-export type Verdict = 'incomplete' | 'unclear' | 'passed'
+export type RequirementStatus = 'failed' | 'not_checked' | 'unclear' | 'passed'
+export type Verdict = 'incomplete' | 'unclear' | 'passed' | 'not_checked'
 
 export type RequirementCheck = {
   label: string

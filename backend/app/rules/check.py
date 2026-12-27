@@ -25,12 +25,14 @@ def can_be_judged(upload: Upload) -> bool:
 
 def check_found(requirement: Requirement, upload: Upload | None) -> RuleCheck:
     if upload is None:
-        outcome = Status.MISSING, "Hyväksyttävää todistusta ei löytynyt tiedostoista."
+        label = "Todistus"
+        outcome = Status.NOT_CHECKED, "Tähän vaatimukseen ei ladattu todistusta."
         explanation = outcome[1]
     else:
+        label = "Todistus löytyi"
         outcome = PASSED
         explanation = f"Todistus löytyi tiedostosta {upload.file}."
-    return rule_check("Todistus löytyi", outcome, explanation, f"{LAW}, {requirement.section}")
+    return rule_check(label, outcome, explanation, f"{LAW}, {requirement.section}")
 
 
 def check_issuer(upload: Upload) -> RuleCheck:
@@ -71,7 +73,7 @@ def check_requirement(
     file = upload.file if upload else None
     doubts = [(u, why) for u, why in doubtful if requirement.document_type in claimed_types(u)]
     if doubts:
-        # A doubtful file was found, so the document is not simply missing.
+        # A doubtful file was found, so this requirement was not simply left out.
         if upload is None:
             checks = []
         checks += [check_doubt(u, why) for u, why in doubts]
@@ -138,8 +140,11 @@ def check_uploads(uploads: list[Upload], check_date: date) -> CheckResult:
 
 def get_verdict(results: list[RequirementResult]) -> Verdict:
     statuses = {result.status for result in results}
-    if statuses & {Status.FAILED, Status.MISSING}:
+    """Covers only what was checked: the statuses tell which requirements were not."""
+    if Status.FAILED in statuses:
         return Verdict.INCOMPLETE
     if Status.UNCLEAR in statuses:
         return Verdict.UNCLEAR
-    return Verdict.PASSED
+    if Status.PASSED in statuses:
+        return Verdict.PASSED
+    return Verdict.NOT_CHECKED

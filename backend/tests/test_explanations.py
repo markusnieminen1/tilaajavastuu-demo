@@ -16,7 +16,8 @@ from examples.cases import (
     trade_register,
 )
 
-PASSED, FAILED, UNCLEAR, MISSING = Status.PASSED, Status.FAILED, Status.UNCLEAR, Status.MISSING
+PASSED, FAILED, UNCLEAR = Status.PASSED, Status.FAILED, Status.UNCLEAR
+NOT_CHECKED = Status.NOT_CHECKED
 DAY = timedelta(days=1)
 LAW = "Laki 1233/2006"
 
@@ -172,10 +173,12 @@ def test_old_certificate_still_fails_though_its_content_passes():
     assert (statuses[AGE], statuses[DEBT]) == (FAILED, PASSED)
 
 
-def test_missing_document_has_only_the_found_check():
+def test_requirement_without_a_document_is_only_marked_not_checked():
     result = requirements([])["Verovelka"]
 
-    assert [(c.label, c.status) for c in result.checks] == [("Todistus löytyi", MISSING)]
+    assert [(c.label, c.status) for c in result.checks] == [("Todistus", NOT_CHECKED)]
+    assert result.reason == "Tähän vaatimukseen ei ladattu todistusta."
+    assert result.checks[0].section == "Laki 1233/2006, 5 § 1 mom. 3 kohta"
 
 
 def doubtful_tax(file="epaselva.pdf"):
@@ -186,7 +189,7 @@ def doubtful_tax(file="epaselva.pdf"):
     return tax().model_copy(update={"file": file, "check": check})
 
 
-def test_doubtful_file_alone_is_explained_instead_of_missing():
+def test_doubtful_file_alone_is_explained_instead_of_not_checked():
     [check] = requirements([doubtful_tax()])["Verovelka"].checks
 
     assert check.status == UNCLEAR
@@ -212,10 +215,10 @@ def test_mismatch_names_the_numbers_and_files():
             assert text in mismatch.explanation
 
 
-def test_mismatch_is_not_listed_for_a_missing_document():
+def test_mismatch_is_not_listed_for_an_unchecked_requirement():
     uploads = [u for u in CASES["ytunnus_ei_tasmaa"] if u.file != "verotodistus.pdf"]
 
-    assert [c.status for c in requirements(uploads)["Verovelka"].checks] == [MISSING]
+    assert [c.status for c in requirements(uploads)["Verovelka"].checks] == [NOT_CHECKED]
 
 
 def test_reason_is_not_sent_with_a_check():

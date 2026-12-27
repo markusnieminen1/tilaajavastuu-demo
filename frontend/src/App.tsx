@@ -28,7 +28,7 @@ export function App() {
           <Stack gap="xs" mt="xs">
             <Text>
               Demo tarkistaa alihankkijan asiakirjoista neljä tilaajavastuulain vaatimusta.
-              Näet, mikä on kunnossa, mitä puuttuu ja mikä sinun pitää tarkistaa itse.
+              Näet, mikä on kunnossa, mikä ei ole ja mikä sinun pitää tarkistaa itse.
             </Text>
             <Text>Demo ei tarkista kaikkia lain vaatimuksia eikä asiakirjojen aitoutta.</Text>
           </Stack>

@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { CheckResult, Requirement } from './checkResult'
+import type { CheckResult, Requirement, RequirementStatus, Verdict } from './checkResult'
 import { CheckView } from './CheckView'
 import { UploadRefused } from './runCheck'
 import { fakeBackend, FakeEventSource, loseConnection, sendEvent } from './testBackend'
@@ -11,14 +11,14 @@ const result: CheckResult = {
   requirements: [
     {
       name: 'Tapaturmavakuutus',
-      status: 'missing',
+      status: 'not_checked',
       reason: 'Todistusta ei löytynyt.',
       section: 'Laki 1233/2006, 5 a §',
       sourceFile: null,
       checks: [
         {
-          label: 'Todistus löytyi',
-          status: 'missing',
+          label: 'Todistus',
+          status: 'not_checked',
           explanation: 'Todistusta ei löytynyt.',
           section: 'Laki 1233/2006, 5 a §',
         },
@@ -135,10 +135,10 @@ test('requirement events fill the rows one by one', async () => {
   expect(rows()).toEqual(['Tapaturmavakuutus', 'Verovelka', 'Eläkevakuutus', 'Kaupparekisteriote'])
 
   sendEvent('requirement', result.requirements[0])
-  expect(rows()).toEqual(['TapaturmavakuutusPuuttuu', 'Verovelka', 'Eläkevakuutus', 'Kaupparekisteriote'])
+  expect(rows()).toEqual(['TapaturmavakuutusEi tarkistettu', 'Verovelka', 'Eläkevakuutus', 'Kaupparekisteriote'])
 
   sendEvent('requirement', result.requirements[1])
-  expect(rows()).toEqual(['TapaturmavakuutusPuuttuu', 'VerovelkaTarkista käsin', 'Eläkevakuutus', 'Kaupparekisteriote'])
+  expect(rows()).toEqual(['TapaturmavakuutusEi tarkistettu', 'VerovelkaTarkista käsin', 'Eläkevakuutus', 'Kaupparekisteriote'])
 })
 
 test('a requirement opens only after it has been checked', async () => {
@@ -161,9 +161,9 @@ async function openRow(requirement: Requirement) {
   return screen.findByRole('region', { name })
 }
 
-test('a missing row shows its reason and section only once, in the check', async () => {
+test('an unchecked row shows its reason and section only once, in the check', async () => {
   const panel = await openRow(result.requirements[0])
-  expect(panel.textContent).toBe('Todistus löytyiPuuttuuTodistusta ei löytynyt.Laki 1233/2006, 5 a §')
+  expect(panel.textContent).toBe('TodistusEi tarkistettuTodistusta ei löytynyt.Laki 1233/2006, 5 a §')
 })
 
 test('a passed row shows only its checks', async () => {
@@ -192,15 +192,37 @@ test('an opened requirement lists every check with its status, explanation and s
   ])
 })
 
+function withStatuses(...statuses: RequirementStatus[]) {
+  return result.requirements.map((requirement, index) => ({ ...requirement, status: statuses[index] }))
+}
+
+test.each<[Verdict, string, RequirementStatus[]]>([
+  ['passed', 'Tarkistetut kunnossa', ['not_checked', 'passed', 'not_checked', 'not_checked']],
+  ['passed', 'Tarkistetut kunnossa', ['passed', 'passed', 'passed', 'not_checked']],
+  ['unclear', 'Tarkista käsin', ['not_checked', 'unclear', 'not_checked', 'not_checked']],
+  ['incomplete', 'Puutteita', ['failed', 'passed', 'not_checked', 'not_checked']],
+  ['not_checked', 'Mitään ei tarkistettu', ['not_checked', 'not_checked', 'not_checked', 'not_checked']],
+])('a partial %s result is titled %s and counted', async (verdict, expected, statuses) => {
+  await renderView()
+  sendEvent('finished', { ...result, verdict, requirements: withStatuses(...statuses) })
+
+  expect(title()).toBe(expected)
+  const checked = statuses.filter((status) => status !== 'not_checked').length
+  screen.getByText(`${checked}/4 vaatimusta tarkistettu`)
+  expect(screen.queryByText('Puuttuu')).toBeNull()
+})
+
 test.each([
   ['incomplete', 'Puutteita'],
   ['unclear', 'Tarkista käsin'],
   ['passed', 'Kunnossa'],
 ])('the finished event shows the %s verdict of the backend', async (verdict, expected) => {
   await renderView()
-  sendEvent('finished', { ...result, verdict })
+  const requirements = withStatuses('failed', 'unclear', 'passed', 'passed')
+  sendEvent('finished', { ...result, verdict, requirements })
 
   expect(title()).toBe(expected)
+  expect(screen.queryByText(/vaatimusta tarkistettu/)).toBeNull()
   expect(screen.queryByRole('progressbar')).toBeNull()
   screen.getByText(/Vain neljä vaatimusta tarkistetaan\. Asiakirjojen aitoutta ei varmisteta\./)
   expect(FakeEventSource.opened[0].isClosed).toBe(true)
@@ -240,7 +262,7 @@ test('the extracted values open as a table with the source file of each value', 
 function expectErrorWithoutVerdict(message: string) {
   expect(title()).toBe('Tarkistus epäonnistui')
   screen.getByText(message)
-  expect(screen.queryByText(/Puutteita|Kunnossa|Tarkista käsin|Puuttuu/)).toBeNull()
+  expect(screen.queryByText(/Puutteita|Kunnossa|Tarkista käsin|Ei tarkistettu/)).toBeNull()
   expect(screen.queryByRole('progressbar')).toBeNull()
   returnToStart()
 }

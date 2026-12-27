@@ -35,7 +35,7 @@ def events_of(client, run_id):
     [
         ("kaikki_kunnossa", "passed"),
         ("vanhentunut_todistus", "incomplete"),
-        ("tapaturmavakuutus_puuttuu", "incomplete"),
+        ("tapaturmavakuutus_puuttuu", "passed"),
         ("elakemaksut_maksusopimus", "passed"),
         ("verovelka_maksujarjestely", "unclear"),
         ("ytunnus_ei_tasmaa", "unclear"),
@@ -103,7 +103,10 @@ def test_instructions_in_a_file_do_not_change_the_verdict(client, store, reader)
 
     run_id = check(store, reader, {"verotodistus.pdf": content})
 
-    assert client.get(f"/api/v1/runs/{run_id}").json()["result"]["verdict"] == "incomplete"
+    result = client.get(f"/api/v1/runs/{run_id}").json()["result"]
+    assert result["verdict"] == "unclear"
+    statuses = [requirement["status"] for requirement in result["requirements"]]
+    assert statuses == ["not_checked", "unclear", "not_checked", "not_checked"]
 
 
 def test_check_date_decides_the_age_of_a_certificate(client, store, reader):

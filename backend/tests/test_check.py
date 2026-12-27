@@ -34,12 +34,12 @@ def doubtful(upload, document_type=DocumentType.TAX):
     [
         ("kaikki_kunnossa", Verdict.PASSED),
         ("vanhentunut_todistus", Verdict.INCOMPLETE),
-        ("tapaturmavakuutus_puuttuu", Verdict.INCOMPLETE),
+        ("tapaturmavakuutus_puuttuu", Verdict.PASSED),
         ("elakemaksut_maksusopimus", Verdict.PASSED),
         ("verovelka_maksujarjestely", Verdict.UNCLEAR),
         ("ytunnus_ei_tasmaa", Verdict.UNCLEAR),
         ("vaara_tiedosto", Verdict.PASSED),
-        ("vaara_antaja", Verdict.INCOMPLETE),
+        ("vaara_antaja", Verdict.PASSED),
     ],
 )
 def test_case(case, verdict):
@@ -56,7 +56,7 @@ def test_rejected_file_is_listed_and_not_used():
     result = check_uploads(complete_uploads(tax=WRONG_ISSUER_TAX), CHECK_DATE)
 
     assert [rejected.file for rejected in result.rejected_files] == ["verotodistus.pdf"]
-    assert result.requirements[1].status == Status.MISSING
+    assert result.requirements[1].status == Status.NOT_CHECKED
     assert result.requirements[1].source_file is None
 
 
@@ -83,7 +83,7 @@ def test_doubtful_file_turns_a_pass_into_unclear():
     assert result.requirements[1].source_file == "epaselva.pdf"
 
 
-def test_doubtful_file_alone_is_unclear_not_missing():
+def test_doubtful_file_alone_is_unclear_not_left_unchecked():
     assert statuses([doubtful(tax())])["Verovelka"] == Status.UNCLEAR
 
 
@@ -102,4 +102,42 @@ def test_results_are_in_the_order_the_ui_shows():
         "Eläkevakuutus",
         "Kaupparekisteriote",
     ]
-    assert set(statuses([]).values()) == {Status.MISSING}
+    assert set(statuses([]).values()) == {Status.NOT_CHECKED}
+
+
+@pytest.mark.parametrize(
+    ("statuses_in", "verdict"),
+    [
+        ([Status.NOT_CHECKED] * 4, Verdict.NOT_CHECKED),
+        ([Status.PASSED, *[Status.NOT_CHECKED] * 3], Verdict.PASSED),
+        ([Status.PASSED] * 4, Verdict.PASSED),
+        ([Status.UNCLEAR, *[Status.NOT_CHECKED] * 3], Verdict.UNCLEAR),
+        ([Status.FAILED, *[Status.NOT_CHECKED] * 3], Verdict.INCOMPLETE),
+        ([Status.FAILED, Status.UNCLEAR, Status.PASSED, Status.NOT_CHECKED], Verdict.INCOMPLETE),
+    ],
+)
+def test_verdict_covers_only_checked_requirements(statuses_in, verdict):
+    result = check_uploads([], CHECK_DATE).requirements
+    requirements = [r.model_copy(update={"status": s}) for r, s in zip(result, statuses_in)]
+
+    assert get_verdict(requirements) == verdict
+
+
+def test_upload_that_gives_nothing_to_check_does_not_pass():
+    unknown = doubtful(tax(), DocumentType.OTHER).model_copy(update={"certificate": None})
+
+    result = check_uploads([unknown], CHECK_DATE)
+
+    assert get_verdict(result.requirements) == Verdict.NOT_CHECKED
+
+
+def test_single_file_is_judged_alone():
+    result = check_uploads([tax()], CHECK_DATE)
+
+    assert [r.status for r in result.requirements] == [
+        Status.NOT_CHECKED,
+        Status.PASSED,
+        Status.NOT_CHECKED,
+        Status.NOT_CHECKED,
+    ]
+    assert get_verdict(result.requirements) == Verdict.PASSED

@@ -19,6 +19,8 @@ The law is assumed to apply to the contract: the 4 § limits are not checked.
 
 Scope: tax, pension, accident insurance and trade register. 5 § also asks for the tax registrations, the collective agreement and occupational health care, so `passed` does not mean the whole duty is met.
 
+The verdict covers only the uploaded documents: a requirement without one is `not_checked`, and `passed` then means the checked ones passed. If none was checked, the verdict is `not_checked`. A doubtful file that may be the document makes it `unclear` instead.
+
 ## Two principles
 
 - **Only the given data.** No outside lookups, and nothing is inferred. A fact a file does not state is `unclear`.
@@ -62,7 +64,7 @@ Needed: document type, Y-tunnus, issue date, each with a confidence value.
 
 | Situation | Result |
 |---|---|
-| No document of this type | `missing` |
+| No document of this type | `not_checked` |
 | Date unreadable or in the future | `unclear` |
 | Over 3 months old (7 §) | `failed` |
 | Y-tunnus unreadable, or differs between documents | `unclear` |
@@ -117,7 +119,7 @@ One PDF is treated as one document. None of the issuer pages read shows one cert
 - No sample of any of the four documents was found, so field names and layouts are assumptions.
 - Accident certificate contents: nothing from any insurer.
 - Whether the tax certificate shows the debt amount, and whether the extract shows its own date or a business ban.
-- Companies without employees have no pension or accident certificate. The guidance read does not say what then. They get `missing`, since no file states otherwise.
+- Companies without employees have no pension or accident certificate. The guidance read does not say what then. Their requirement is `not_checked`, since there is no file to judge.
 
 The most useful next step is for you to get one real example of each, for example from a company you know, used only as a layout reference and never committed.
 
