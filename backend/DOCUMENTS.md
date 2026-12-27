@@ -2,6 +2,18 @@
 
 What each verdict needs from the uploaded files. The rules in `app/rules/` follow this map.
 
+| Part | Where |
+|---|---|
+| Fields read from a file | `app/documents/schemas.py` |
+| Rejecting a file and the issuer lists | `app/rules/legitimacy.py` |
+| Rules per document | `app/rules/requirements.py` |
+| Date, age and confidence (limit 0.8, a placeholder) | `app/rules/common.py` |
+| Combining files, Y-tunnus check, verdict | `app/rules/check.py` |
+| 4 § limits | `app/rules/applicability.py` |
+| Example files | `examples/cases.py` |
+
+The two subagents are not built yet.
+
 Scope: tax, pension, accident insurance and trade register. 5 § also asks for the tax registrations, the collective agreement and occupational health care, so `passed` does not mean the whole duty is met.
 
 ## Two principles
@@ -85,6 +97,11 @@ So a *verovelkatodistus* does not by itself mean there is debt.
 ## Files
 
 One PDF is treated as one document. None of the issuer pages read shows one certificate covering another. Two of the same type: use the newest.
+
+- If a date is unreadable, or two files share the newest date, the worst result counts.
+- A doubtful file turns a `passed` requirement into `unclear`.
+- A doubtful file that fits none of the four types is listed with the rejected files.
+- A clean tax certificate that also hints at debt or missing returns is `unclear`.
 
 ## What is not verified
 

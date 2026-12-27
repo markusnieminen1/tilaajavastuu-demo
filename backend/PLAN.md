@@ -1,6 +1,6 @@
 # Backend plan
 
-How a check runs, what it saves and the order it is built in. The [root plan](../PLAN.md) has the goal and test cases, and the [README](README.md) has the module boundaries and the RAG API.
+How a check runs, what it saves and the order it is built in. The [root plan](../PLAN.md) has the goal and test cases, and the [README](README.md) has the module boundaries and the RAG API. [DOCUMENTS.md](DOCUMENTS.md) lists what each verdict needs and is the more detailed source for the rules.
 
 **The model reads, code decides.** A model extracts values and words answers. Python rules set every status and the verdict.
 
@@ -13,7 +13,7 @@ upload → read → extract → check rules → save result → questions
 
 1. **Upload:** check the contract type, file type and size, then create a run.
 2. **Read:** take the text layer of each PDF. If there is none, send page images to a vision model.
-3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence.
+3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence. A second subagent runs at the same time and judges what the file is and who issued it.
 4. **Check:** a mandatory graph step runs every rule. The model can't skip it or change its result.
 5. **Result:** the statuses, extracted values and legal basis of each requirement.
 
@@ -28,7 +28,7 @@ upload → read → extract → check rules → save result → questions
 | `POST /api/v1/runs/{id}/questions` | Follow-up question |
 | `POST /api/v1/runs/{id}/decisions` | A person's decision on an unclear requirement |
 
-The result matches `CheckResult` in the frontend's `checkResult.ts`, so the mock can be swapped out without changing the views. Events are `step`, `requirement`, `finished` and `failed`, sent when the work really happens. The steps are the three the UI already shows: read, extract, check.
+The result also lists rejected files, which the UI does not show yet. Field names need mapping: the backend has `source_file`, the UI `sourceFile`. The result matches `CheckResult` in the frontend's `checkResult.ts`, so the mock can be swapped out without changing the views. Events are `step`, `requirement`, `finished` and `failed`, sent when the work really happens. The steps are the three the UI already shows: read, extract, check.
 
 ## Rules
 
@@ -41,6 +41,8 @@ One pure function per requirement. It takes the extracted data and the check dat
 | Eläkevakuutus | Insured, and premiums are paid or have a payment agreement | 5 § subsection 1(4) |
 | Kaupparekisteriote | Company is in the trade register | 5 § subsection 1(2) |
 
+- **Legitimacy:** a file of the wrong type or from the wrong issuer is rejected and never used as evidence.
+- **Also checked:** accident insurance must be valid on the check day. A trade register entry for bankruptcy, liquidation or restructuring is `unclear`, and removal is `failed`. Missing tax returns are `unclear`.
 - **For every document:** not found is `missing`, and over three months old is `failed` (7 §).
 - **Our own checks:** low confidence, a missing value or business IDs that don't match are `unclear`.
 - **Verdict:** any `failed` or `missing` gives `incomplete`, otherwise any `unclear` gives `unclear`, otherwise `passed`.
@@ -72,6 +74,8 @@ Each run saves enough to show why it ended in its verdict:
 - **Results:** extracted fields with confidence, rule inputs and results, sources used
 - **Afterwards:** questions, answers and human decisions
 
+**Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Nothing writes to it yet.
+
 Traces are only added to, never edited. They hold no hidden model reasoning, API keys or full PDF contents. A failed step is saved, and that run never gets a verdict.
 
 ## Build order
@@ -88,6 +92,8 @@ Each step is small, works on its own and comes with its tests.
 8. Vision model for scanned PDFs
 9. Human decisions
 
+**Progress:** steps 1 and 2 are done. The example PDFs from step 4 and the trace tables for step 5 exist already. CI (GitHub Actions) comes with step 3.
+
 If time runs out, drop from the end.
 
 ## Tests
@@ -99,9 +105,11 @@ If time runs out, drop from the end.
 
 ## Open points
 
-- [ ] Storage for runs and traces. Suggestion: PostgreSQL, since the law search needs it anyway.
+- [x] Storage for runs and traces. Suggestion: PostgreSQL, since the law search needs it anyway. **Done:** PostgreSQL.
 - [ ] Model provider for extraction, vision and embeddings.
-- [ ] The three months need a date to count from, and the UI doesn't ask for one. Suggestion: use the day of the check.
+- [x] The three months need a date to count from, and the UI doesn't ask for one. Suggestion: use the day of the check. **Decided:** the day of the check.
 - [ ] The UI sends the limit as a checkbox, so the backend can only repeat that answer. Testing the €9,000 and 10 day boundaries needs the actual number.
-- [ ] Confidence limit for `unclear`. Choose it with the example PDFs.
+- [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder.
 - [ ] How long runs are kept.
+- [ ] Official names of the accepted insurers, and whether pension funds and foundations are added.
+- [ ] A real sample of each document, to confirm field names and layouts.

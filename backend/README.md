@@ -1,8 +1,28 @@
-# app
+# backend
 
 The backend: a FastAPI service with the LangGraph agent, the check rules and the RAG search. See the [root README](../README.md) for the project overview.
 
-The files are still empty apart from `main.py`, so everything below describes the intended design.
+## Status
+
+- **Built:** the app and `GET /api/v1/health`, the document schemas, the check rules, the example documents and the trace tables.
+- **Stubs:** the RAG routes answer `501 Not Implemented`. `database.py`, `rag/` and `llm/` are still empty.
+- **Not built:** upload, PDF reading, the agent and saving traces.
+
+The RAG API below describes the intended design.
+
+## Running
+
+From `backend/`:
+
+```bash
+docker compose up -d --wait        # PostgreSQL 17 on 127.0.0.1:5432
+uv run alembic upgrade head        # create the tables
+uv run python -m app.main          # http://127.0.0.1:8000, reloads on changes
+uv run python -m pytest            # the database tests are skipped if PostgreSQL is down
+uv run python -m examples.generate # write the example PDFs to examples/pdf/
+```
+
+Run Python as a module (`-m`) so that `app` is found. `DATABASE_URL` overrides the local database, see `.example.env`.
 
 ## Structure
 
@@ -12,6 +32,8 @@ app/
 ├── config.py        # Loads settings from .env
 ├── database.py      # Database connection
 ├── api/             # Route handlers
+├── documents/       # Schemas for extracted data (PDF reading comes later)
+├── rules/           # Legitimacy, requirement rules, verdict and applicability
 ├── rag/             # Storing and searching the law and guidance
 │   ├── chunk_repo.py
 │   ├── chunks.py
@@ -23,9 +45,18 @@ app/
 
 Added when first needed:
 
-- `documents/`: PDF reading and the schemas for extracted data
-- `rules/`: one pure function per legal requirement
-- `agent/`: the LangGraph graph, its nodes and the extraction subagent
+- `agent/`: the LangGraph graph, its nodes and the extraction and checker subagents
+
+Next to `app/`:
+
+```text
+examples/         # Made-up uploads (cases.py) and the PDF generator
+migrations/       # Alembic: runs and trace_events
+tests/            # pytest
+docker-compose.yml
+```
+
+More: [backend plan](PLAN.md) and [what each verdict needs](DOCUMENTS.md).
 
 ## Module boundaries
 
@@ -90,7 +121,7 @@ Adds new chunks to the database and computes their embeddings.
 ---
 
 ### `POST /api/v1/search/semantic`
-Finds the chunks closest in meaning with vector search (`pgvector`).
+Finds the chunks closest in meaning with vector search (`pgvector`). The local database image does not include `pgvector` yet: switch to `pgvector/pgvector:pg17` when building this.
 
 **Schema:**
 ```json
@@ -176,7 +207,7 @@ Finds chunks by keyword with PostgreSQL's Finnish full-text search (`tsvector`).
 ---
 
 ### `GET /api/v1/health`
-Checks the API and the database connection. No request body.
+Checks the API and the database connection. No request body. For now it only reports that the API is up.
 
 **Example request:**
 ```http
