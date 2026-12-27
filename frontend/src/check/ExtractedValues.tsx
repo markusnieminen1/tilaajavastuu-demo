@@ -1,5 +1,5 @@
 import { Accordion, ScrollArea, Table } from '@mantine/core'
-import type { ExtractedValue } from '../check/checkResult'
+import type { ExtractedValue } from './checkResult'
 
 type ExtractedValuesProps = {
   values: ExtractedValue[]

@@ -1,0 +1,36 @@
+.fadeIn {
+  animation: fade-in 400ms ease;
+}
+
+.segment {
+  height: 4px;
+  background-color: var(--mantine-color-gray-2);
+  transition: background-color 400ms ease;
+
+  &[data-started] {
+    background-color: var(--mantine-primary-color-filled);
+  }
+
+  &[data-active] {
+    animation: pulse 1500ms ease infinite;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fadeIn,
+  .segment[data-active] {
+    animation: none;
+  }
+}

@@ -16,12 +16,25 @@ export type ExtractedValue = {
   requirement: string
 }
 
+export type CheckProgress = {
+  completedSteps: number
+  requirements: Requirement[]
+}
+
 export type CheckResult = {
   requirements: Requirement[]
   extractedValues: ExtractedValue[]
 }
 
-const statusOrder: RequirementStatus[] = ['failed', 'missing', 'unclear', 'passed']
+export const stepTitles = ['Luetaan asiakirjoja', 'Poimitaan tiedot', 'Tarkistetaan vaatimukset']
+
+// In the order they are shown and checked
+export const requirementNames = [
+  'Tapaturmavakuutus',
+  'Verovelka',
+  'Eläkevakuutus',
+  'Kaupparekisteriote',
+]
 
 export function getVerdict(requirements: Requirement[]): Verdict {
   const statuses = requirements.map((requirement) => requirement.status)
@@ -29,10 +42,4 @@ export function getVerdict(requirements: Requirement[]): Verdict {
   if (statuses.includes('failed') || statuses.includes('missing')) return 'incomplete'
   if (statuses.includes('unclear')) return 'unclear'
   return 'passed'
-}
-
-export function sortProblemsFirst(requirements: Requirement[]): Requirement[] {
-  return requirements.toSorted(
-    (a, b) => statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status),
-  )
 }

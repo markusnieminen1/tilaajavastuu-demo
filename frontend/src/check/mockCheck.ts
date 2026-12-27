@@ -1,25 +1,29 @@
-import type { CheckResult } from './checkResult'
+import type { CheckProgress, CheckResult } from './checkResult'
 
-export const STEP_DURATION_MS = 900
+export const TICK_MS = 900
+const STEPS_BEFORE_CHECKING = 2
 
 // Stands in for the backend until it exists: the files are not read
 export function startMockCheck(
-  stepCount: number,
-  onProgress: (completedSteps: number) => void,
+  onProgress: (progress: CheckProgress) => void,
   onFinished: (result: CheckResult) => void,
 ) {
-  let completedSteps = 0
+  let ticks = 0
 
   const timer = setInterval(() => {
-    completedSteps += 1
+    ticks += 1
+    const checkedCount = Math.max(0, ticks - STEPS_BEFORE_CHECKING)
 
-    if (completedSteps < stepCount) {
-      onProgress(completedSteps)
+    if (checkedCount < mockResult.requirements.length) {
+      onProgress({
+        completedSteps: Math.min(ticks, STEPS_BEFORE_CHECKING),
+        requirements: mockResult.requirements.slice(0, checkedCount),
+      })
     } else {
       clearInterval(timer)
       onFinished(mockResult)
     }
-  }, STEP_DURATION_MS)
+  }, TICK_MS)
 
   return () => clearInterval(timer)
 }
@@ -27,11 +31,11 @@ export function startMockCheck(
 export const mockResult: CheckResult = {
   requirements: [
     {
-      name: 'Kaupparekisteriote',
-      status: 'passed',
-      reason: 'Yritys on merkitty kaupparekisteriin.',
-      section: 'Laki 1233/2006, 5 § 1 mom. 2 kohta',
-      sourceFile: 'kaupparekisteriote.pdf',
+      name: 'Tapaturmavakuutus',
+      status: 'missing',
+      reason: 'Todistusta ei löytynyt tiedostoista.',
+      section: 'Laki 1233/2006, 5 a §',
+      sourceFile: null,
     },
     {
       name: 'Verovelka',
@@ -48,11 +52,11 @@ export const mockResult: CheckResult = {
       sourceFile: 'elakevakuutus.pdf',
     },
     {
-      name: 'Tapaturmavakuutus',
-      status: 'missing',
-      reason: 'Todistusta ei löytynyt tiedostoista.',
-      section: 'Laki 1233/2006, 5 a §',
-      sourceFile: null,
+      name: 'Kaupparekisteriote',
+      status: 'passed',
+      reason: 'Yritys on merkitty kaupparekisteriin.',
+      section: 'Laki 1233/2006, 5 § 1 mom. 2 kohta',
+      sourceFile: 'kaupparekisteriote.pdf',
     },
   ],
   extractedValues: [
