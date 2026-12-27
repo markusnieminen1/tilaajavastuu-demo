@@ -6,8 +6,8 @@ Before signing a contract, a contractor has to collect certain documents from it
 
 > **Status:** early development.
 >
-> - **Built:** the landing page and a check view with example data, the document schemas and check rules, made-up example PDFs, and the trace database.
-> - **Not built yet:** reading the PDFs, the agent, the law search and the connection between the UI and the backend.
+> - **Built:** uploading PDFs, reading them with Claude, checking them with plain rules, and showing the result in the UI as the check runs, with a saved trace.
+> - **Not built yet:** the law search, the explanation and draft request, scanned PDFs and human decisions.
 
 ## How it works
 
@@ -33,6 +33,7 @@ Backend, at http://127.0.0.1:8000 (API docs at `/docs`):
 
 ```bash
 cd backend
+cp .example.env .env           # then add your Anthropic API key; keeps nothing you had before
 docker compose up -d --wait    # PostgreSQL
 uv run alembic upgrade head    # create the tables
 uv run python -m app.main
@@ -46,7 +47,7 @@ npm install
 npm run dev
 ```
 
-The UI does not call the backend yet: it shows an example result.
+Try it with the made-up documents in `backend/examples/pdf/`, one folder per case. Each file read costs API usage. The documents are dated 1 December 2026, so from 2 March 2027 they are too old to pass.
 
 Tests: `uv run python -m pytest` in `backend/` and `npm test` in `frontend/`.
 
@@ -60,7 +61,7 @@ GitHub Actions runs `.github/workflows/tests.yml`:
 | Push to `main` | tests | tests, lint, build |
 | Pull request into another branch | tests, if `backend/` changed | tests, if `frontend/` changed |
 
-A change under `.github/` runs both sides. The check to require on `main` is `main-gate`. CI has no PostgreSQL, so the migration tests are skipped there.
+A change under `.github/` runs both sides. The check to require on `main` is `main-gate`. CI has no PostgreSQL, so the database tests are skipped there.
 
 ## Structure
 
@@ -68,6 +69,7 @@ A change under `.github/` runs both sides. The check to require on `main` is `ma
 .
 ├── backend/
 │   ├── app/          # API, document schemas, rules, agent and RAG
+│   ├── evals/        # Model quality with the example documents
 │   ├── examples/     # Made-up documents and the test cases
 │   ├── migrations/   # Database versions
 │   └── tests/        # Backend tests
@@ -76,7 +78,7 @@ A change under `.github/` runs both sides. The check to require on `main` is `ma
 └── PLAN.md           # Plan and open points
 ```
 
-Added when first needed: `data/` (law sources), `evals/` (test cases and scoring) and `infra/` (Terraform).
+Added when first needed: `data/` (law sources) and `infra/` (Terraform).
 
 More detail:
 
@@ -86,4 +88,4 @@ More detail:
 
 ## Tech
 
-Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript and React. LangGraph and pgvector are not added yet.
+Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript and React. Extraction uses Claude. pgvector is not added yet.
