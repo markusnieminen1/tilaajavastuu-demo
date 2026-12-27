@@ -47,7 +47,7 @@ The sections were checked against Finlex's English translation, which covers ame
 5. UI
 6. CD once hosting is chosen, and final polish
 
-**Progress:** phase 1 is done. Phase 2 is done for the first group of documents. The landing page and a check view with example data (part of phase 5) are built. The trace tables are in place.
+**Progress:** phase 1 is done. CI from phase 3 is set up early. Phase 2 is done for the first group of documents. The landing page and a check view with example data (part of phase 5) are built. The trace tables are in place.
 
 If time runs out, drop the second group of documents first, then the vision model.
 

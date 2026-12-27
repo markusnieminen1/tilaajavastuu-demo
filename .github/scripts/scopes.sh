@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Usage: scopes.sh <event> <base branch> <base commit>
+set -euo pipefail
+
+event=$1 base_branch=$2 base_commit=$3
+full=false backend=false frontend=false
+
+if [[ $event == push || $base_branch == main ]]; then
+  full=true backend=true frontend=true
+else
+  # Without --no-renames a file moved out of a folder would not count as a change there.
+  changed=$(git diff --no-renames --name-only "$base_commit...HEAD")
+  if grep -qE '^(backend|\.github)/' <<<"$changed"; then backend=true; fi
+  if grep -qE '^(frontend|\.github)/' <<<"$changed"; then frontend=true; fi
+fi
+
+printf 'full=%s\nbackend=%s\nfrontend=%s\n' "$full" "$backend" "$frontend"
