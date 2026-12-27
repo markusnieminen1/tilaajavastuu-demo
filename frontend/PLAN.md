@@ -1,6 +1,6 @@
 # Frontend plan
 
-This covers the landing page. The first version of the check view is described under [Check view](#check-view).
+This covers the landing page. The check view is described under [Check view](#check-view).
 
 ## Rules
 
@@ -9,66 +9,68 @@ This covers the landing page. The first version of the check view is described u
 - Avoid AI clichés: no gradients, glow, sparkle icons, emoji, chat bubbles, decorative cards or marketing copy.
 - UI text is in Finnish, short and plain.
 
+## Look
+
+The page reads like a filled-in inspection record.
+
+- Thin rules separate things. No boxes, cards or badges, and every corner is square.
+- One way to draw attention: a bar in the left margin.
+- A status is a mark and a word, so it can be read without colour: check for passed, red cross for failed, question mark for unclear, dash for not checked.
+- Red means failed or a bad file and nothing else. Unclear is black. Green is for actions and progress.
+- Focus is a solid black outline.
+
 ## Landing page
 
-One page, split into two halves by a line. On a narrow screen the halves stack.
+One page with the upload field.
 
 ```text
- Tilaajavastuu-demo
- ─────────────────────────────┬──────────────────────────────
-  ( ) Alihankinta             │
-  ( ) Vuokratyö               │   Pudota PDF-tiedostot tähän
-                              │   tai valitse tiedostot
-  [ ] checkbox for the        │
-      selected type           │   (disabled at first)
+ Tilaajavastuu
+ Demo tarkistaa alihankkijan asiakirjoista ...
+ ───────────────────────────────────────────
+ Lisää nämä asiakirjat, ...
+  • four document names
+ ═══════════════════════════════════════════
+ [ Valitse tiedostot ] tai pudota ne tähän
+ Enintään 4 PDF-tiedostoa, ...
+ ───────────────────────────────────────────
+ Käytä vain keksittyjä asiakirjoja. ...
+   vero.pdf                           Poista
+ [ Tarkista asiakirjat ]
 ```
 
-**Left:** the user picks the contract type. Only the checkbox for that type then appears.
-
-| Type | Checkbox |
-|---|---|
-| Alihankinta | Sopimuksen arvo on alle 9 000 € (alv 0 %) |
-| Vuokratyö | Työ kestää enintään 10 työpäivää |
-
-**Right:** a PDF upload field, with the note *Älä lataa tiedostoja, jotka sisältävät yksityistä tietoa.* under it.
-
-### States
-
-| Contract type | Checkbox | Message | Upload |
-|---|---|---|---|
-| Not chosen | Hidden | None | Disabled |
-| Chosen | Not checked | None | Enabled |
-| Chosen | Checked | Tilaajavastuulaki ei koske tätä sopimusta | Disabled |
-
-- No contract type is preselected.
-- Changing the type clears the checkbox. It also clears the chosen files.
+- Uploaded documents are assumed to be for a contract the act covers, so the page asks nothing about the contract.
+- A short description under the title says what the demo checks and what it does not. It is hidden in the check view, which has its own note.
+- The four wanted documents are listed by name, with the three-month age limit.
+- A small disclaimer directly under the upload field asks for made-up documents only.
+- A PDF upload field between two rules, with a button. A rejected file shows a message with a bar under it.
+- Each chosen file is a ruled row with a **Poista** link.
 - **Tarkista asiakirjat** starts the check and stays disabled until a file is added.
-- A file can be at most 5 MB.
-
-The limits come from section 4 of the act. The check is one small function, and the backend repeats it.
+- A file can be at most 5 MB, and there can be at most 4 files, one per wanted document. The backend allows 10.
 
 ### Tests
 
-- Upload is disabled when the page opens.
-- Each type shows only its own checkbox.
-- Checking the box shows the message and disables upload. Unchecking reverses both.
-- Changing the type clears the checkbox.
+- Upload is enabled when the page opens and the check is not.
 - Only PDF files are accepted.
+- 4 files are accepted and a 5th is not.
+- Files can be added in several drops, replaced and removed.
 
 ## Check view
 
-Built with example data (`mockCheck.ts`).
+The check button creates one run in the backend. The view follows its events and closes the connection when the run ends or the user leaves.
 
-- A heading shows the current step, then the verdict: *Puutteita*, *Tarkista käsin* or *Kunnossa*.
-- The requirements appear one by one, each with its status, reason, section and source file.
-- The extracted values are listed under the result, and **Palaa alkuun** returns to the start.
-- A note says the result is an example and the files were not read.
-
-Still to add: rejected files with their reason, that only four requirements are checked, and that a file's authenticity is not verified.
+- A heading shows the current step, then the verdict: *Puutteita*, *Tarkista käsin*, *Kunnossa* or *Mitään ei tarkistettu*.
+- A requirement without a document is greyed and reads *Ei tarkistettu*. The number of checked requirements is then shown under the verdict, and a pass reads *Tarkistetut kunnossa*.
+- The requirements appear one by one, each with its status. Opening one shows every check with its own status, explanation and section. The reason comes first if the requirement has not passed and no check says the same.
+- Rejected files are listed with their reason, then the extracted values. **Palaa alkuun** returns to the start.
+- A note says that only four requirements are checked and that a file's authenticity is not verified.
+- The progress view is shown while the files are sent, so they cannot be sent twice.
+- A refusal that names files returns to the landing page with the files still chosen. Each bad file is marked and has its reason next to it. Removing or replacing a file clears its mark.
+- Below everything, small and grey: each model's calls, tokens and cost, said to be an estimate from list prices.
+- Any other rejected upload, a failed run or a lost connection shows *Tarkistus epäonnistui* with the reason and no verdict.
+- The statuses and the verdict come from the backend.
 
 ## Open points
 
-- [ ] Upload unlocks when a type is chosen and the box is unchecked. This is an assumption, so confirm it. It is built this way.
-- [x] Component library. Suggestion: Mantine, which has the radio, checkbox and file drop area ready made. **Done:** Mantine.
+- [x] Component library. Suggestion: Mantine, which has the file drop area ready made. **Done:** Mantine.
 - [ ] One-click sample documents: they make the demo easy to try, but add an element to the page.
 - [ ] Results view. Ideas so far: a row per requirement (pass, fail or unclear) with its section and source PDF, live progress, human approve or reject, and a secondary chat about the rules. Rows and progress are built; approve or reject and the chat are not.

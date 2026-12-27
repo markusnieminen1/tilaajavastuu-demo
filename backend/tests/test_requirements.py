@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 import pytest
+from conftest import unsure
 
 from app.documents.schemas import Extracted, Status, TaxCertificateKind
 from app.rules.common import MIN_CONFIDENCE, add_months, judge_certificate
@@ -79,11 +80,13 @@ def test_certificate_date(name, issued_on, status):
         ("pension_insurance", {"unpaid_premiums": 50, "payment_agreement": True}, Status.PASSED),
         ("pension_insurance", {"unpaid_premiums": 50, "payment_agreement": None}, Status.UNCLEAR),
         ("trade_register", {"removed": True}, Status.FAILED),
-        ("trade_register", {"removed": None}, Status.UNCLEAR),
+        ("trade_register", {"removed": None}, Status.PASSED),
         ("trade_register", {"bankruptcy": True}, Status.UNCLEAR),
         ("trade_register", {"liquidation": True}, Status.UNCLEAR),
         ("trade_register", {"restructuring": True}, Status.UNCLEAR),
-        ("trade_register", {"bankruptcy": None}, Status.UNCLEAR),
+        ("trade_register", {"bankruptcy": None}, Status.PASSED),
+            ("trade_register", {"bankruptcy": unsure(None)}, Status.UNCLEAR),
+            ("trade_register", {"removed": unsure(False)}, Status.UNCLEAR),
     ],
 )
 def test_certificate_content(name, values, status):
@@ -129,3 +132,13 @@ def test_negative_amount_is_rejected():
 )
 def test_add_months_stops_at_month_end(day, expected):
     assert add_months(day, 3) == expected
+
+
+@pytest.mark.parametrize(
+    ("confidence", "status"),
+    [(MIN_CONFIDENCE, Status.PASSED), (MIN_CONFIDENCE - 0.01, Status.UNCLEAR)],
+)
+def test_silence_about_an_entry_counts_only_when_sure(confidence, status):
+    silent = Extracted(value=None, confidence=confidence)
+
+    assert status_of(trade_register(bankruptcy=silent).certificate) == status

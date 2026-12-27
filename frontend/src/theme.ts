@@ -1,4 +1,5 @@
-import { createTheme } from '@mantine/core'
+import { Button, createTheme, ScrollArea } from '@mantine/core'
+import classes from './marks.module.css'
 
 const fontFamily = "'Source Sans 3 Variable', sans-serif"
 
@@ -10,8 +11,13 @@ export const theme = createTheme({
     ],
   },
   primaryColor: 'green',
-  primaryShade: 7,
-  defaultRadius: 'xs',
+  primaryShade: 8,
+  defaultRadius: 0,
+  focusClassName: classes.focus,
   fontFamily,
-  headings: { fontFamily },
+  headings: { fontFamily, sizes: { h2: { fontSize: '2.25rem' } } },
+  components: {
+    Button: Button.extend({ defaultProps: { fw: 600 } }),
+    ScrollArea: ScrollArea.extend({ styles: { thumb: { borderRadius: 0 } } }),
+  },
 })

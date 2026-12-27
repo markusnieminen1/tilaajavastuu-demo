@@ -2,11 +2,11 @@
 
 **Goal:** a demo for the Destia AI Engineer application. Deadline 17 January 2027.
 
-**Idea:** the user uploads a subcontractor's PDF documents, and an agent tells whether the duty to check under the Contractor's Liability Act (1233/2006) is met, what is missing, and which section each result is based on. The model reads, code decides.
+**Idea:** the user uploads a subcontractor's PDF documents, and an agent tells whether the duty to check under the Contractor's Liability Act (1233/2006) is met, what was not checked, and which section each result is based on. The model reads, code decides.
 
 ## Flow
 
-1. **Upload:** a minimal React UI. PDF only, with a size limit.
+1. **Upload:** a minimal React UI. PDF only, with a size limit. Only the four documents are taken, at most one of each: a checker model says what each file is, and code refuses the upload if one is wrong.
 2. **Extraction:** a LangGraph subagent reads the text layer, or uses a vision model if there is none. It returns a fixed schema with a confidence value.
 3. **Check:** a mandatory step where Python rules return *pass*, *fail* or *unclear* with a section reference.
 4. **Answer:** the main agent explains the result, retrieves the legal basis (RAG) and drafts a request for missing documents. Unclear cases go to a human.
@@ -30,11 +30,13 @@ The same cases are used to evaluate the agent.
 |---|---|---|
 | Everything in order | Pass | 5 §, 5 a § |
 | Certificate over 3 months old | Fail | 7 § |
-| Accident insurance missing | Fail | 5 a § |
+| Accident insurance missing | Pass for the uploaded documents, accident insurance not checked | 5 a § |
 | Unpaid pension premiums, payment agreement made | Pass | 5 § subsection 1(4) |
 | Tax debt, payment arrangement | Unclear, to a human (see open points) | 5 § subsection 1(3) |
-| Business IDs don't match | Unclear, to a human | Our own check |
-| Contract under €9,000 excl. VAT | Law does not apply | 4 § |
+| Business IDs don't match | Fail | Our own check |
+| Company names don't match | Warning, results unchanged | Our own check |
+
+If documents are uploaded, the act is assumed to apply to the contract, so the limits of 4 § are not asked about or checked.
 
 The sections were checked against Finlex's English translation, which covers amendments up to 2017 (70/2017). Check the current Finnish text before coding a rule. The rules built so far were checked against Finlex's consolidated Finnish text (up to 70/2017); [backend/DOCUMENTS.md](backend/DOCUMENTS.md) lists what each one needs.
 
@@ -47,13 +49,13 @@ The sections were checked against Finlex's English translation, which covers ame
 5. UI
 6. CD once hosting is chosen, and final polish
 
-**Progress:** phase 1 is done. CI from phase 3 is set up early. Phase 2 is done for the first group of documents. The landing page and a check view with example data (part of phase 5) are built. The trace tables are in place.
+**Progress:** phase 1 is done, and phase 2 for the first group of documents. Of phase 3, extraction and CI are done; loading the law is not. Of phase 4, the check graph and the eval are built, and all eight example cases passed against the real model; the main agent's answer is not built. Phase 5 works from upload to result.
 
 If time runs out, drop the second group of documents first, then the vision model.
 
 ## Open points
 
 - [x] Tax debt: the law asks for a certificate of the amount owed, but mentions a payment agreement only for pension premiums. Is handing it to a human enough? **Decided:** any tax debt is `unclear` and goes to a human.
-- [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application.
+- [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application. **Extraction:** Claude Opus 5.6. Embeddings are open.
 - [ ] Hosting and Terraform
-- [ ] Upload size limit and how long documents are kept. The UI already limits a file to 5 MB.
+- [ ] Upload size limit and how long documents are kept. **Decided:** at most 10 files of 5 MB and 10 pages each. The PDFs are not saved; the values read from them are kept in the trace, for how long is open.

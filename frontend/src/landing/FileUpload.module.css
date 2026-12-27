@@ -1,19 +1,12 @@
 .dropzone {
-  border-color: var(--mantine-primary-color-filled);
+  padding: var(--mantine-spacing-lg) 0;
+  border: 0 solid var(--mantine-color-black);
+  border-width: 2px 0 1px;
 
-  &:hover {
+  &[data-accept] {
+    border-color: var(--mantine-primary-color-filled);
+    border-width: 4px 0 1px;
     background-color: var(--mantine-primary-color-0);
+    color: inherit;
   }
-
-  &[data-disabled] {
-    border-color: var(--mantine-color-gray-5);
-    background-color: transparent;
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-}
-
-.fileIcon {
-  flex-shrink: 0;
-  color: var(--mantine-color-gray-7);
 }

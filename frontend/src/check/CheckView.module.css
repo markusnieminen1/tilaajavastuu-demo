@@ -2,9 +2,27 @@
   animation: fade-in 400ms ease;
 }
 
+.requirements {
+  border-top: 2px solid var(--mantine-color-black);
+}
+
+/* Lines the checks up with the requirement's name */
+.details {
+  padding-left: calc(var(--mantine-spacing-md) + 20px + var(--mantine-spacing-sm));
+}
+
+.check {
+  border-top: 1px solid var(--mantine-color-gray-3);
+}
+
+.usage {
+  border-top: 1px solid var(--mantine-color-gray-4);
+  font-variant-numeric: tabular-nums;
+}
+
 .segment {
   height: 4px;
-  background-color: var(--mantine-color-gray-2);
+  background-color: var(--mantine-color-gray-4);
   transition: background-color 400ms ease;
 
   &[data-started] {

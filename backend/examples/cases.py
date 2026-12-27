@@ -27,7 +27,11 @@ def sure(value) -> Extracted:
 
 
 def common_fields() -> dict:
-    return {"business_id": sure(BUSINESS_ID), "issued_on": sure(ISSUED_ON)}
+    return {
+        "company_name": sure("Esimerkki Infra Oy"),
+        "business_id": sure(BUSINESS_ID),
+        "issued_on": sure(ISSUED_ON),
+    }
 
 
 def upload(file: str, document_type: DocumentType, issuer: str, certificate) -> Upload:
@@ -39,7 +43,7 @@ def accident_insurance(**values) -> Upload:
     fields = common_fields() | {
         "insured": sure(True),
         "valid_from": sure(date(2026, 1, 1)),
-        "valid_until": sure(date(2026, 12, 31)),
+        "valid_until": sure(date(2027, 12, 31)),
         "until_further_notice": sure(False),
     }
     certificate = AccidentInsuranceCertificate(**fields | wrap(values))
@@ -73,7 +77,6 @@ def pension_insurance(**values) -> Upload:
 
 def trade_register(**values) -> Upload:
     fields = common_fields() | {
-        "company_name": sure("Esimerkki Infra Oy"),
         "bankruptcy": sure(False),
         "liquidation": sure(False),
         "restructuring": sure(False),
@@ -89,7 +92,10 @@ def trade_register(**values) -> Upload:
 
 
 def wrap(values: dict) -> dict:
-    return {name: sure(value) for name, value in values.items()}
+    return {
+        name: value if isinstance(value, Extracted) else sure(value)
+        for name, value in values.items()
+    }
 
 
 def complete_uploads(**replaced: Upload | None) -> list[Upload]:
@@ -126,6 +132,15 @@ CASES = {
     "ytunnus_ei_tasmaa": complete_uploads(
         pension_insurance=pension_insurance(business_id=OTHER_BUSINESS_ID)
     ),
+    "nimi_ei_tasmaa": complete_uploads(
+        pension_insurance=pension_insurance(company_name="Esimerkki Rakennus Oy")
+    ),
     "vaara_tiedosto": [*complete_uploads(), INVOICE],
     "vaara_antaja": complete_uploads(tax=WRONG_ISSUER_TAX),
+    "ote_ilman_merkintoja": complete_uploads(
+        trade_register=trade_register(
+            bankruptcy=None, liquidation=None, restructuring=None, removed=None
+        )
+    ),
+    "konkurssi_toisella_sivulla": complete_uploads(trade_register=trade_register(bankruptcy=True)),
 }

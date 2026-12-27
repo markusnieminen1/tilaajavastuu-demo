@@ -7,21 +7,21 @@ How a check runs, what it saves and the order it is built in. The [root plan](..
 ## Flow
 
 ```text
-upload → read → extract → check rules → save result → questions
-                (model)   (code only)                 (model + RAG)
+upload → classify → read → extract → check rules → save result → questions
+         (model)            (model)   (code only)                 (model + RAG)
 ```
 
-1. **Upload:** check the contract type, file type and size, then create a run.
-2. **Read:** take the text layer of each PDF. If there is none, send page images to a vision model.
-3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence. A second subagent runs at the same time and judges what the file is and who issued it.
+1. **Upload:** check the file type and size. A second subagent judges what each file is and who issued it, all files at once. Code refuses the whole upload for a wrong, textless or second document of a type. Only then is a run created.
+2. **Read:** take the text layer of each PDF. A file without one is refused at upload until a vision model is built.
+3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence.
 4. **Check:** a mandatory graph step runs every rule. The model can't skip it or change its result.
-5. **Result:** the statuses, extracted values and legal basis of each requirement.
+5. **Result:** the statuses, extracted values and legal basis of each requirement, and each check made with an explanation that code writes from the values.
 
 ## API
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/v1/runs` | Contract type, limit checkbox and PDFs in, run id out |
+| `POST /api/v1/runs` | PDFs in, run id out |
 | `GET /api/v1/runs/{id}/events` | Progress as server-sent events |
 | `GET /api/v1/runs/{id}` | Result |
 | `GET /api/v1/runs/{id}/trace` | What happened in the run |
@@ -32,7 +32,7 @@ The result also lists rejected files, which the UI does not show yet. Field name
 
 ## Rules
 
-One pure function per requirement. It takes the extracted data and the check date, and returns a status, a reason and a section.
+One pure function per requirement. It takes the extracted data and the check date, and returns its checks in order. The first check that does not pass gives the status and reason.
 
 | Requirement | Passes when | Section |
 |---|---|---|
@@ -41,12 +41,12 @@ One pure function per requirement. It takes the extracted data and the check dat
 | Eläkevakuutus | Insured, and premiums are paid or have a payment agreement | 5 § subsection 1(4) |
 | Kaupparekisteriote | Company is in the trade register | 5 § subsection 1(2) |
 
-- **Legitimacy:** a file of the wrong type or from the wrong issuer is rejected and never used as evidence.
+- **Legitimacy:** a file of the wrong type or from the wrong issuer refuses the upload.
 - **Also checked:** accident insurance must be valid on the check day. A trade register entry for bankruptcy, liquidation or restructuring is `unclear`, and removal is `failed`. Missing tax returns are `unclear`.
-- **For every document:** not found is `missing`, and over three months old is `failed` (7 §).
-- **Our own checks:** low confidence, a missing value or business IDs that don't match are `unclear`.
-- **Verdict:** any `failed` or `missing` gives `incomplete`, otherwise any `unclear` gives `unclear`, otherwise `passed`.
-- **Applicability (4 §):** the law doesn't apply to a subcontract under €9,000 excl. VAT, or to agency work of at most 10 working days in total. Such a run is refused before any file is read.
+- **For every document:** not uploaded is `not_checked`, and over three months old is `failed` (7 §).
+- **Our own checks:** low confidence or a missing value is `unclear`. Business IDs that don't match are `failed`, and company names that don't match give a warning.
+- **Verdict:** any `failed` gives `incomplete`, otherwise any `unclear` gives `unclear`, otherwise any `passed` gives `passed`, otherwise `not_checked`.
+- **Applicability (4 §):** not checked. If documents are uploaded, the law is assumed to concern the contract, so its limits are not asked about.
 
 The sections come from Finlex's English translation (up to 70/2017). According to Edilex's amendment list, later changes only touch 3, 10 and 12 §. Check the current Finnish text when coding each rule.
 
@@ -67,14 +67,14 @@ The sections come from Finlex's English translation (up to 70/2017). According t
 
 Each run saves enough to show why it ended in its verdict:
 
-- **Run:** contract type, times, verdict, code version
+- **Run:** times, verdict, code version
 - **Files:** name, hash, text layer or vision model
 - **Steps:** name, times, status, error
-- **Model calls:** model, prompt version, output, tokens
+- **Model calls:** model, prompt version, output, tokens, estimated cost
 - **Results:** extracted fields with confidence, rule inputs and results, sources used
 - **Afterwards:** questions, answers and human decisions
 
-**Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Nothing writes to it yet.
+**Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Saved so far: the code version, each file's hash, the steps, each model call with its output and tokens, each result, and the type of an error.
 
 Traces are only added to, never edited. They hold no hidden model reasoning, API keys or full PDF contents. A failed step is saved, and that run never gets a verdict.
 
@@ -83,7 +83,7 @@ Traces are only added to, never edited. They hold no hidden model reasoning, API
 Each step is small, works on its own and comes with its tests.
 
 1. FastAPI app, health check, pytest
-2. Schemas, rules, verdict and applicability
+2. Schemas, rules and verdict
 3. Upload and its checks
 4. Example PDFs, text layer extraction
 5. LangGraph flow, events and saved runs. **Connect the frontend here: this is the first full demo.**
@@ -92,13 +92,13 @@ Each step is small, works on its own and comes with its tests.
 8. Vision model for scanned PDFs
 9. Human decisions
 
-**Progress:** steps 1 and 2 are done. The example PDFs from step 4 and the trace tables for step 5 exist already. CI (GitHub Actions) was planned for step 3 and is set up already.
+**Progress:** steps 1 to 5 are done on the backend. Model quality is measured with `evals/`. CI (GitHub Actions) was planned for step 3 and is set up already.
 
 If time runs out, drop from the end.
 
 ## Tests
 
-- **Rules:** pass, fail, missing and unclear for each, and the boundaries: exactly three months, €9,000 and 10 days.
+- **Rules:** pass, fail, unclear and not checked for each, and the boundaries, such as exactly three months.
 - **Flow:** every rule runs, events arrive in order, and a failed step gives no verdict. Model calls are replaced with fixed answers.
 - **Uploads:** wrong type, too large, broken PDF, and a PDF that tries to instruct the model.
 - **Model quality:** measured separately with the root plan's test cases.
@@ -106,10 +106,10 @@ If time runs out, drop from the end.
 ## Open points
 
 - [x] Storage for runs and traces. Suggestion: PostgreSQL, since the law search needs it anyway. **Done:** PostgreSQL.
-- [ ] Model provider for extraction, vision and embeddings.
+- [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Opus 5.6. Vision and embeddings are open.
 - [x] The three months need a date to count from, and the UI doesn't ask for one. Suggestion: use the day of the check. **Decided:** the day of the check.
-- [ ] The UI sends the limit as a checkbox, so the backend can only repeat that answer. Testing the €9,000 and 10 day boundaries needs the actual number.
-- [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder.
+- [x] The 4 § limits. **Decided:** not asked. Uploaded documents are assumed to concern a contract the law covers.
+- [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder. In the first eval all 73 values were right, the least sure at 0.93, so these clean examples cannot tell where the limit should be.
 - [ ] How long runs are kept.
 - [ ] Official names of the accepted insurers, and whether pension funds and foundations are added.
 - [ ] A real sample of each document, to confirm field names and layouts.

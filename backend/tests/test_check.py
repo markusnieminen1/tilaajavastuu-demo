@@ -1,10 +1,8 @@
 from datetime import date
-from decimal import Decimal
 
 import pytest
 
 from app.documents.schemas import Extracted, FileCheck, DocumentType, Status, Verdict
-from app.rules.applicability import is_agency_work_covered, is_subcontract_covered
 from app.rules.check import check_uploads, get_verdict
 from examples.cases import (
     CASES,
@@ -14,6 +12,7 @@ from examples.cases import (
     WRONG_ISSUER_TAX,
     accident_insurance,
     complete_uploads,
+    pension_insurance,
     sure,
     tax,
 )
@@ -36,23 +35,30 @@ def doubtful(upload, document_type=DocumentType.TAX):
     [
         ("kaikki_kunnossa", Verdict.PASSED),
         ("vanhentunut_todistus", Verdict.INCOMPLETE),
-        ("tapaturmavakuutus_puuttuu", Verdict.INCOMPLETE),
+        ("tapaturmavakuutus_puuttuu", Verdict.PASSED),
         ("elakemaksut_maksusopimus", Verdict.PASSED),
         ("verovelka_maksujarjestely", Verdict.UNCLEAR),
-        ("ytunnus_ei_tasmaa", Verdict.UNCLEAR),
+        ("ytunnus_ei_tasmaa", Verdict.INCOMPLETE),
+        ("nimi_ei_tasmaa", Verdict.PASSED),
         ("vaara_tiedosto", Verdict.PASSED),
-        ("vaara_antaja", Verdict.INCOMPLETE),
+        ("vaara_antaja", Verdict.PASSED),
     ],
 )
 def test_case(case, verdict):
     assert get_verdict(check_uploads(CASES[case], CHECK_DATE).requirements) == verdict
 
 
+def test_all_in_order_case_still_passes_on_the_demo_deadline():
+    result = check_uploads(CASES["kaikki_kunnossa"], date(2027, 1, 17))
+
+    assert get_verdict(result.requirements) == Verdict.PASSED
+
+
 def test_rejected_file_is_listed_and_not_used():
     result = check_uploads(complete_uploads(tax=WRONG_ISSUER_TAX), CHECK_DATE)
 
     assert [rejected.file for rejected in result.rejected_files] == ["verotodistus.pdf"]
-    assert result.requirements[1].status == Status.MISSING
+    assert result.requirements[1].status == Status.NOT_CHECKED
     assert result.requirements[1].source_file is None
 
 
@@ -69,7 +75,7 @@ def test_business_id_mismatch_keeps_failures():
         )
     )
 
-    assert list(statuses(uploads).values()) == [Status.FAILED, *[Status.UNCLEAR] * 3]
+    assert list(statuses(uploads).values()) == [Status.FAILED] * 4
 
 
 def test_doubtful_file_turns_a_pass_into_unclear():
@@ -79,7 +85,7 @@ def test_doubtful_file_turns_a_pass_into_unclear():
     assert result.requirements[1].source_file == "epaselva.pdf"
 
 
-def test_doubtful_file_alone_is_unclear_not_missing():
+def test_doubtful_file_alone_is_unclear_not_left_unchecked():
     assert statuses([doubtful(tax())])["Verovelka"] == Status.UNCLEAR
 
 
@@ -91,20 +97,6 @@ def test_doubtful_file_of_no_known_type_is_still_listed():
     assert [rejected.file for rejected in result.rejected_files] == ["epaselva.pdf"]
 
 
-@pytest.mark.parametrize("order", [1, -1])
-def test_newest_of_two_certificates_counts(order):
-    old = tax(issued_on=date(2026, 11, 1), tax_debt=500)
-
-    assert statuses([old, tax()][::order])["Verovelka"] == Status.PASSED
-
-
-@pytest.mark.parametrize("issued_on", [date(2026, 12, 1), None])
-def test_worst_counts_when_newest_is_not_known(issued_on):
-    other = tax(issued_on=issued_on, tax_debt=500)
-
-    assert statuses([tax(), other])["Verovelka"] == Status.UNCLEAR
-
-
 def test_results_are_in_the_order_the_ui_shows():
     assert list(statuses([])) == [
         "Tapaturmavakuutus",
@@ -112,14 +104,63 @@ def test_results_are_in_the_order_the_ui_shows():
         "Eläkevakuutus",
         "Kaupparekisteriote",
     ]
-    assert set(statuses([]).values()) == {Status.MISSING}
+    assert set(statuses([]).values()) == {Status.NOT_CHECKED}
 
 
-@pytest.mark.parametrize(("value", "covered"), [("8999.99", False), ("9000", True)])
-def test_subcontract_limit(value, covered):
-    assert is_subcontract_covered(Decimal(value)) is covered
+@pytest.mark.parametrize(
+    ("statuses_in", "verdict"),
+    [
+        ([Status.NOT_CHECKED] * 4, Verdict.NOT_CHECKED),
+        ([Status.PASSED, *[Status.NOT_CHECKED] * 3], Verdict.PASSED),
+        ([Status.PASSED] * 4, Verdict.PASSED),
+        ([Status.UNCLEAR, *[Status.NOT_CHECKED] * 3], Verdict.UNCLEAR),
+        ([Status.FAILED, *[Status.NOT_CHECKED] * 3], Verdict.INCOMPLETE),
+        ([Status.FAILED, Status.UNCLEAR, Status.PASSED, Status.NOT_CHECKED], Verdict.INCOMPLETE),
+    ],
+)
+def test_verdict_covers_only_checked_requirements(statuses_in, verdict):
+    result = check_uploads([], CHECK_DATE).requirements
+    requirements = [r.model_copy(update={"status": s}) for r, s in zip(result, statuses_in)]
+
+    assert get_verdict(requirements) == verdict
 
 
-@pytest.mark.parametrize(("days", "covered"), [(10, False), (11, True)])
-def test_agency_work_limit(days, covered):
-    assert is_agency_work_covered(days) is covered
+def test_upload_that_gives_nothing_to_check_does_not_pass():
+    unknown = doubtful(tax(), DocumentType.OTHER).model_copy(update={"certificate": None})
+
+    result = check_uploads([unknown], CHECK_DATE)
+
+    assert get_verdict(result.requirements) == Verdict.NOT_CHECKED
+
+
+def test_single_file_is_judged_alone():
+    result = check_uploads([tax()], CHECK_DATE)
+
+    assert [r.status for r in result.requirements] == [
+        Status.NOT_CHECKED,
+        Status.PASSED,
+        Status.NOT_CHECKED,
+        Status.NOT_CHECKED,
+    ]
+    assert get_verdict(result.requirements) == Verdict.PASSED
+
+
+@pytest.mark.parametrize(
+    ("name", "warned"),
+    [
+        ("Esimerkki Infra Oy", False),
+        ("Esimerkki Infra OY", True),
+        ("Esimerkki Rakennus Oy", True),
+        (None, False),
+    ],
+    ids=["same", "differs in case", "differs", "not stated"],
+)
+def test_differing_company_name_only_warns(name, warned):
+    uploads = complete_uploads(pension_insurance=pension_insurance(company_name=name))
+
+    result = check_uploads(uploads, CHECK_DATE)
+
+    assert get_verdict(result.requirements) == Verdict.PASSED
+    assert bool(result.warnings) is warned
+    if warned:
+        assert f"elakevakuutus.pdf {name}" in result.warnings[0]
