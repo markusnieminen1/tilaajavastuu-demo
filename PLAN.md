@@ -6,7 +6,7 @@
 
 ## Flow
 
-1. **Upload:** a minimal React UI. PDF only, with a size limit.
+1. **Upload:** a minimal React UI. PDF only, with a size limit. Only the four documents are taken, at most one of each: a checker model says what each file is, and code refuses the upload if one is wrong.
 2. **Extraction:** a LangGraph subagent reads the text layer, or uses a vision model if there is none. It returns a fixed schema with a confidence value.
 3. **Check:** a mandatory step where Python rules return *pass*, *fail* or *unclear* with a section reference.
 4. **Answer:** the main agent explains the result, retrieves the legal basis (RAG) and drafts a request for missing documents. Unclear cases go to a human.

@@ -11,10 +11,11 @@ Before signing a contract, a contractor has to collect certain documents from it
 
 ## How it works
 
-1. An extraction agent reads each PDF and returns structured data.
-2. Plain Python rules check the data and return *pass*, *fail* or *unclear*.
-3. The main agent explains the result, cites the law and drafts a request for missing documents.
-4. Unclear cases go to a human.
+1. On upload, a checker agent says what each PDF is. A wrong or second document of a kind refuses the whole upload.
+2. An extraction agent reads each PDF and returns structured data.
+3. Plain Python rules check the data and return *pass*, *fail* or *unclear*.
+4. The main agent explains the result, cites the law and drafts a request for missing documents.
+5. Unclear cases go to a human.
 
 The model reads, code decides: a language model never makes the legal check itself.
 
