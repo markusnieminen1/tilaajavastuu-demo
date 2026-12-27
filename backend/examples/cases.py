@@ -27,7 +27,11 @@ def sure(value) -> Extracted:
 
 
 def common_fields() -> dict:
-    return {"business_id": sure(BUSINESS_ID), "issued_on": sure(ISSUED_ON)}
+    return {
+        "company_name": sure("Esimerkki Infra Oy"),
+        "business_id": sure(BUSINESS_ID),
+        "issued_on": sure(ISSUED_ON),
+    }
 
 
 def upload(file: str, document_type: DocumentType, issuer: str, certificate) -> Upload:
@@ -73,7 +77,6 @@ def pension_insurance(**values) -> Upload:
 
 def trade_register(**values) -> Upload:
     fields = common_fields() | {
-        "company_name": sure("Esimerkki Infra Oy"),
         "bankruptcy": sure(False),
         "liquidation": sure(False),
         "restructuring": sure(False),
@@ -128,6 +131,9 @@ CASES = {
     ),
     "ytunnus_ei_tasmaa": complete_uploads(
         pension_insurance=pension_insurance(business_id=OTHER_BUSINESS_ID)
+    ),
+    "nimi_ei_tasmaa": complete_uploads(
+        pension_insurance=pension_insurance(company_name="Esimerkki Rakennus Oy")
     ),
     "vaara_tiedosto": [*complete_uploads(), INVOICE],
     "vaara_antaja": complete_uploads(tax=WRONG_ISSUER_TAX),

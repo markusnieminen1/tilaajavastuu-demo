@@ -215,7 +215,7 @@ def test_mismatch_names_the_numbers_and_files():
 
     for result in results.values():
         mismatch = result.checks[-1]
-        assert (mismatch.status, mismatch.section) == (UNCLEAR, None)
+        assert (mismatch.status, mismatch.section) == (FAILED, None)
         for text in ["elakevakuutus.pdf 7654321-0", "verotodistus.pdf 1234567-8"]:
             assert text in mismatch.explanation
 

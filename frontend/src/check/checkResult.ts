@@ -51,6 +51,7 @@ export type CheckResult = {
   verdict: Verdict
   requirements: Requirement[]
   rejectedFiles: RejectedFile[]
+  warnings: string[]
   extractedValues: ExtractedValue[]
   usage?: Usage
 }

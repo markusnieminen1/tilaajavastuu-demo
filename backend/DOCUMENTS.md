@@ -60,14 +60,16 @@ Each requirement lists its checks in this order: document found, issuer, date, a
 
 ## For every accepted document
 
-Needed: document type, Y-tunnus, issue date, each with a confidence value.
+Needed: document type, company name, Y-tunnus, issue date, each with a confidence value.
 
 | Situation | Result |
 |---|---|
 | No document of this type | `not_checked` |
 | Date unreadable or in the future | `unclear` |
 | Over 3 months old (7 §) | `failed` |
-| Y-tunnus unreadable, or differs between documents | `unclear` |
+| Y-tunnus unreadable | `unclear` |
+| Y-tunnus not exactly the same in all documents (our own check) | `failed` |
+| Company name not exactly the same in all documents (our own check) | warning, no status changes |
 
 ## Per document
 

@@ -33,7 +33,8 @@ The same cases are used to evaluate the agent.
 | Accident insurance missing | Pass for the uploaded documents, accident insurance not checked | 5 a § |
 | Unpaid pension premiums, payment agreement made | Pass | 5 § subsection 1(4) |
 | Tax debt, payment arrangement | Unclear, to a human (see open points) | 5 § subsection 1(3) |
-| Business IDs don't match | Unclear, to a human | Our own check |
+| Business IDs don't match | Fail | Our own check |
+| Company names don't match | Warning, results unchanged | Our own check |
 
 If documents are uploaded, the act is assumed to apply to the contract, so the limits of 4 § are not asked about or checked.
 

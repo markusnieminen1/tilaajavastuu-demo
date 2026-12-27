@@ -31,5 +31,6 @@ def build_result(uploads: list[Upload], check_date: date) -> RunResult:
         verdict=get_verdict(checked.requirements),
         requirements=checked.requirements,
         rejected_files=checked.rejected_files,
+        warnings=checked.warnings,
         extracted_values=extracted_values([u for u in uploads if u.file not in rejected]),
     )

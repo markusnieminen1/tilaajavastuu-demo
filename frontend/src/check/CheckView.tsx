@@ -74,6 +74,9 @@ export function CheckView({ run, onReturn }: CheckViewProps) {
           )
           : <StepProgress completedSteps={progress.completedSteps} />}
       </Box>
+      {result?.warnings.map((warning) => (
+        <Text key={warning} className={marks.warning} mb="lg">{warning}</Text>
+      ))}
       <RequirementList requirements={result?.requirements ?? progress.requirements} />
       {result && (
         <Box className={classes.fadeIn}>

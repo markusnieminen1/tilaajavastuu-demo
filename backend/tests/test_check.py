@@ -12,6 +12,7 @@ from examples.cases import (
     WRONG_ISSUER_TAX,
     accident_insurance,
     complete_uploads,
+    pension_insurance,
     sure,
     tax,
 )
@@ -37,7 +38,8 @@ def doubtful(upload, document_type=DocumentType.TAX):
         ("tapaturmavakuutus_puuttuu", Verdict.PASSED),
         ("elakemaksut_maksusopimus", Verdict.PASSED),
         ("verovelka_maksujarjestely", Verdict.UNCLEAR),
-        ("ytunnus_ei_tasmaa", Verdict.UNCLEAR),
+        ("ytunnus_ei_tasmaa", Verdict.INCOMPLETE),
+        ("nimi_ei_tasmaa", Verdict.PASSED),
         ("vaara_tiedosto", Verdict.PASSED),
         ("vaara_antaja", Verdict.PASSED),
     ],
@@ -73,7 +75,7 @@ def test_business_id_mismatch_keeps_failures():
         )
     )
 
-    assert list(statuses(uploads).values()) == [Status.FAILED, *[Status.UNCLEAR] * 3]
+    assert list(statuses(uploads).values()) == [Status.FAILED] * 4
 
 
 def test_doubtful_file_turns_a_pass_into_unclear():
@@ -141,3 +143,24 @@ def test_single_file_is_judged_alone():
         Status.NOT_CHECKED,
     ]
     assert get_verdict(result.requirements) == Verdict.PASSED
+
+
+@pytest.mark.parametrize(
+    ("name", "warned"),
+    [
+        ("Esimerkki Infra Oy", False),
+        ("Esimerkki Infra OY", True),
+        ("Esimerkki Rakennus Oy", True),
+        (None, False),
+    ],
+    ids=["same", "differs in case", "differs", "not stated"],
+)
+def test_differing_company_name_only_warns(name, warned):
+    uploads = complete_uploads(pension_insurance=pension_insurance(company_name=name))
+
+    result = check_uploads(uploads, CHECK_DATE)
+
+    assert get_verdict(result.requirements) == Verdict.PASSED
+    assert bool(result.warnings) is warned
+    if warned:
+        assert f"elakevakuutus.pdf {name}" in result.warnings[0]

@@ -38,7 +38,8 @@ def events_of(client, run_id):
         ("tapaturmavakuutus_puuttuu", "passed"),
         ("elakemaksut_maksusopimus", "passed"),
         ("verovelka_maksujarjestely", "unclear"),
-        ("ytunnus_ei_tasmaa", "unclear"),
+        ("ytunnus_ei_tasmaa", "incomplete"),
+        ("nimi_ei_tasmaa", "passed"),
     ],
 )
 def test_example_case_gets_the_verdict_of_the_plan(client, store, reader, case, verdict):

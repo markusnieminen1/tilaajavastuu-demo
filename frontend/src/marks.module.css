@@ -9,6 +9,11 @@
   padding-left: var(--mantine-spacing-sm);
 }
 
+.warning {
+  border-left: 4px solid var(--mantine-color-black);
+  padding-left: var(--mantine-spacing-sm);
+}
+
 .row {
   border-left: 4px solid transparent;
 

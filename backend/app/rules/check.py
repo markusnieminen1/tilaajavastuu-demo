@@ -108,22 +108,30 @@ def business_ids_differ(uploads: list[Upload]) -> bool:
     return len(ids - {None}) > 1
 
 
+def list_values(uploads: list[Upload], name: str) -> str:
+    values = ((upload.file, read(getattr(upload.certificate, name))) for upload in uploads)
+    return ", ".join(f"{file} {value}" for file, value in values if value)
+
+
 def check_matching_ids(uploads: list[Upload]) -> RuleCheck:
-    ids = ", ".join(
-        f"{upload.file} {read(upload.certificate.business_id)}"
-        for upload in uploads
-        if read(upload.certificate.business_id)
-    )
-    outcome = Status.UNCLEAR, "Asiakirjojen Y-tunnukset eivät täsmää."
-    explanation = f"Asiakirjoissa on eri Y-tunnukset: {ids}."
+    outcome = Status.FAILED, "Asiakirjojen Y-tunnukset eivät täsmää."
+    explanation = f"Asiakirjoissa on eri Y-tunnukset: {list_values(uploads, 'business_id')}."
     return rule_check("Y-tunnukset täsmäävät", outcome, explanation)
 
 
 def flag_mismatch(result: RequirementResult, mismatch: RuleCheck) -> RequirementResult:
     changes = {"checks": [*result.checks, mismatch]}
-    if result.status == Status.PASSED:
+    if result.status != Status.FAILED:
         changes |= {"status": mismatch.status, "reason": mismatch.reason}
     return result.model_copy(update=changes)
+
+
+def name_warnings(uploads: list[Upload]) -> list[str]:
+    names = {read(upload.certificate.company_name) for upload in uploads}
+    if len(names - {None}) <= 1:
+        return []
+    listed = list_values(uploads, "company_name")
+    return [f"Yrityksen nimi ei ole sama kaikissa asiakirjoissa: {listed}."]
 
 
 def check_uploads(uploads: list[Upload], check_date: date) -> CheckResult:
@@ -148,7 +156,9 @@ def check_uploads(uploads: list[Upload], check_date: date) -> CheckResult:
             flag_mismatch(result, mismatch) if requirement.document_type in accepted_types else result
             for requirement, result in zip(REQUIREMENTS, results)
         ]
-    return CheckResult(requirements=results, rejected_files=rejected)
+    return CheckResult(
+        requirements=results, rejected_files=rejected, warnings=name_warnings(accepted)
+    )
 
 
 def get_verdict(results: list[RequirementResult]) -> Verdict:

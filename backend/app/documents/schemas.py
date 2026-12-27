@@ -37,6 +37,7 @@ class FileCheck(BaseModel):
 
 class Certificate(BaseModel):
     document_type: ClassVar[DocumentType]
+    company_name: Extracted[str]
     business_id: Extracted[str]
     issued_on: Extracted[date]
 
@@ -66,7 +67,6 @@ class PensionInsuranceCertificate(Certificate):
 
 class TradeRegisterExtract(Certificate):
     document_type = DocumentType.TRADE_REGISTER
-    company_name: Extracted[str]
     bankruptcy: Extracted[bool]
     liquidation: Extracted[bool]
     restructuring: Extracted[bool]
@@ -163,6 +163,7 @@ class RejectedFile(ApiModel):
 class CheckResult(BaseModel):
     requirements: list[RequirementResult]
     rejected_files: list[RejectedFile]
+    warnings: list[str]
 
 
 class ExtractedValue(ApiModel):
@@ -194,4 +195,5 @@ class RunResult(ApiModel):
     requirements: list[RequirementResult]
     rejected_files: list[RejectedFile]
     extracted_values: list[ExtractedValue]
+    warnings: list[str]
     usage: UsageSummary | None = None

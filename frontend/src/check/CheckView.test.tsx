@@ -69,6 +69,7 @@ const result: CheckResult = {
     },
   ],
   rejectedFiles: [],
+  warnings: [],
   extractedValues: [
     { file: 'vero.pdf', field: 'Verovelka', value: '2 400,00 €', requirement: 'Verovelka' },
     { file: 'vero.pdf', field: 'Maksujärjestely', value: 'Kyllä', requirement: 'Verovelka' },
@@ -333,4 +334,11 @@ test('a rejected file is marked', async () => {
   })
 
   expect(screen.getByText('muistio.pdf').closest('[data-status="failed"]')).not.toBeNull()
+})
+
+test('a warning is shown with the result', async () => {
+  await renderView()
+  sendEvent('finished', { ...result, warnings: ['Yrityksen nimi ei ole sama.'] })
+
+  expect(screen.getByText('Yrityksen nimi ei ole sama.')).toBeTruthy()
 })
