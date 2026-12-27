@@ -34,7 +34,8 @@ The same cases are used to evaluate the agent.
 | Unpaid pension premiums, payment agreement made | Pass | 5 § subsection 1(4) |
 | Tax debt, payment arrangement | Unclear, to a human (see open points) | 5 § subsection 1(3) |
 | Business IDs don't match | Unclear, to a human | Our own check |
-| Contract under €9,000 excl. VAT | Law does not apply | 4 § |
+
+If documents are uploaded, the act is assumed to apply to the contract, so the limits of 4 § are not asked about or checked.
 
 The sections were checked against Finlex's English translation, which covers amendments up to 2017 (70/2017). Check the current Finnish text before coding a rule. The rules built so far were checked against Finlex's consolidated Finnish text (up to 70/2017); [backend/DOCUMENTS.md](backend/DOCUMENTS.md) lists what each one needs.
 
