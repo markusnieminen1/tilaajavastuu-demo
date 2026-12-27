@@ -33,7 +33,7 @@ Backend, at http://127.0.0.1:8000 (API docs at `/docs`):
 
 ```bash
 cd backend
-cp .example.env .env           # then add your Anthropic API key; keeps nothing you had before
+cp .example.env .env           # first time only, then add your Anthropic API key
 docker compose up -d --wait    # PostgreSQL
 uv run alembic upgrade head    # create the tables
 uv run python -m app.main
