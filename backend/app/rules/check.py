@@ -50,6 +50,13 @@ def check_doubt(upload: Upload, why: str) -> RuleCheck:
     return rule_check(label, (Status.UNCLEAR, why), explanation)
 
 
+def check_pages(upload: Upload) -> RuleCheck:
+    pages = ", ".join(str(number) for number in upload.pages_without_text)
+    outcome = Status.UNCLEAR, "Kaikilta sivuilta ei voitu lukea tekstiä."
+    explanation = f"Tiedoston {upload.file} sivuilta {pages} ei löytynyt tekstiä, joten niitä ei luettu."
+    return rule_check("Kaikki sivut voitiin lukea", outcome, explanation)
+
+
 def judge_accepted(
     requirement: Requirement, upload: Upload | None, check_date: date
 ) -> tuple[Status, str, list[RuleCheck]]:
@@ -57,7 +64,13 @@ def judge_accepted(
     if upload is None:
         return found.status, found.reason, [found]
     status, reason, checks = judge_certificate(upload.certificate, check_date, requirement.judge)
-    return status, reason, [found, check_issuer(upload), *checks]
+    checks = [found, check_issuer(upload), *checks]
+    if upload.pages_without_text:
+        pages = check_pages(upload)
+        checks.append(pages)
+        if status == Status.PASSED:
+            status, reason = pages.status, pages.reason
+    return status, reason, checks
 
 
 def check_requirement(

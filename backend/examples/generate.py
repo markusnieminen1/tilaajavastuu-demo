@@ -22,7 +22,8 @@ TAX_TITLES = {
     TaxCertificateKind.TAXES_PAID: "Todistus verojen maksamisesta",
     TaxCertificateKind.TAX_DEBT: "Verovelkatodistus",
 }
-PDF_LABELS = LABELS | {
+# The title of a tax certificate already tells its kind
+PDF_LABELS = {name: label for name, label in LABELS.items() if name != "kind"} | {
     "tax_debt": "Verovelka (EUR)",
     "unpaid_premiums": "Erääntyneet maksamattomat maksut (EUR)",
 }
@@ -51,7 +52,7 @@ def document_lines(upload: Upload) -> list[str]:
     return [issuer] + [
         f"{label}: {format_value(getattr(upload.certificate, name).value)}"
         for name, label in PDF_LABELS.items()
-        if name in fields
+        if name in fields and getattr(upload.certificate, name).value is not None
     ]
 
 
@@ -66,23 +67,38 @@ def draw_watermark(canvas: Canvas) -> None:
     canvas.restoreState()
 
 
-def write_pdf(path: Path, upload: Upload) -> None:
+# The field of a case that is written on a page of its own
+SECOND_PAGE = {"konkurssi_toisella_sivulla": "Konkurssi:"}
+
+
+def write_lines(canvas: Canvas, lines: list[str], top: int) -> None:
+    for index, line in enumerate(lines):
+        canvas.drawString(72, top - index * 20, line)
+
+
+def write_pdf(path: Path, upload: Upload, moved: str | None = None) -> None:
     canvas = Canvas(str(path), pagesize=A4, invariant=1)
     draw_watermark(canvas)
     canvas.setFont("Helvetica-Bold", 16)
     canvas.drawString(72, 770, title_of(upload))
     canvas.setFont("Helvetica", 11)
-    for index, line in enumerate(document_lines(upload)):
-        canvas.drawString(72, 730 - index * 20, line)
+    lines = document_lines(upload)
+    later = [line for line in lines if moved and line.startswith(moved)]
+    write_lines(canvas, [line for line in lines if line not in later], 730)
+    if later:
+        canvas.showPage()
+        draw_watermark(canvas)
+        canvas.setFont("Helvetica", 11)
+        write_lines(canvas, later, 770)
     canvas.save()
 
 
-def write_uploads(uploads: list[Upload], directory: Path) -> None:
+def write_uploads(uploads: list[Upload], directory: Path, moved: str | None = None) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for upload in uploads:
-        write_pdf(directory / upload.file, upload)
+        write_pdf(directory / upload.file, upload, moved)
 
 
 if __name__ == "__main__":
     for case, uploads in CASES.items():
-        write_uploads(uploads, OUTPUT_DIR / case)
+        write_uploads(uploads, OUTPUT_DIR / case, SECOND_PAGE.get(case))

@@ -3,7 +3,7 @@ from io import BytesIO
 import pytest
 from pypdf import PdfReader, PdfWriter
 
-from app.documents.reading import UnreadablePdf, count_pages, read_text
+from app.documents.reading import UnreadablePdf, count_pages, pages_without_text, read_text
 from conftest import make_pdf
 
 
@@ -21,6 +21,23 @@ def test_reads_the_text_of_every_page():
 
 def test_page_without_text_reads_as_empty():
     assert read_text(make_pdf()) == ""
+
+
+def mixed_pdf():
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(make_pdf("teksti"))))
+    writer.add_blank_page()
+    buffer = BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("content", "pages"),
+    [(make_pdf("teksti", pages=2), []), (mixed_pdf(), [2]), (make_pdf(), [1])],
+    ids=["all text", "one blank", "no text"],
+)
+def test_names_the_pages_without_text(content, pages):
+    assert pages_without_text(content) == pages
 
 
 def test_counts_pages():

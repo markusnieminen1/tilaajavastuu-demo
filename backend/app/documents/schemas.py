@@ -111,6 +111,7 @@ class Upload(BaseModel):
         | TradeRegisterExtract
         | None
     )
+    pages_without_text: list[int] = []
 
 
 class Status(StrEnum):

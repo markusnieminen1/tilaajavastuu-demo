@@ -14,7 +14,7 @@ from langgraph.types import Send
 
 from app.agent.results import build_result
 from app.agent.usage import summarize_usage
-from app.documents.reading import read_text
+from app.documents.reading import pages_without_text, read_text
 from app.documents.schemas import ModelCall, Upload
 
 
@@ -22,6 +22,7 @@ class State(TypedDict):
     files: dict[str, bytes]
     check_date: date
     texts: dict[str, str]
+    unread_pages: dict[str, list[int]]
     certificates: Annotated[dict, or_]
     calls: Annotated[list[ModelCall], add]
     checks: dict
@@ -33,13 +34,14 @@ def record_call(record: Callable[[str, dict], None], file: str, role: str, call:
 
 def build_graph(reader, record: Callable[[str, dict], None]):
     def read(state: State):
-        texts = {}
+        texts, unread_pages = {}, {}
         for name, content in state["files"].items():
             texts[name] = read_text(content)
+            unread_pages[name] = pages_without_text(content)
             payload = {"file": name, "sha256": sha256(content).hexdigest()}
             record("file", payload)
         record("step", {"completedSteps": 1})
-        return {"texts": texts}
+        return {"texts": texts, "unread_pages": unread_pages}
 
     def extract(task: dict):
         extraction, call = reader.extract(task["text"])
@@ -52,7 +54,12 @@ def build_graph(reader, record: Callable[[str, dict], None]):
     def check(state: State):
         record("step", {"completedSteps": 2})
         uploads = [
-            Upload(file=name, check=state["checks"][name], certificate=state["certificates"][name])
+            Upload(
+                file=name,
+                check=state["checks"][name],
+                certificate=state["certificates"][name],
+                pages_without_text=state["unread_pages"][name],
+            )
             for name in state["files"]
         ]
         result = build_result(uploads, state["check_date"])

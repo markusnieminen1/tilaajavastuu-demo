@@ -107,6 +107,8 @@ So a *verovelkatodistus* does not by itself mean there is debt.
 | Bankruptcy, liquidation or restructuring (**new**, our own check) | `unclear` |
 | Removed from the register | `failed` |
 
+PRH's extract is assumed to list only what has happened, so one that the model is sure says nothing about an entry has no such entry. An unsure reading is `unclear`. A page without text in any file stops a `passed`, because an entry could be on it.
+
 ## Files
 
 One PDF is treated as one document. None of the issuer pages read shows one certificate covering another.

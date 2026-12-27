@@ -89,7 +89,10 @@ def trade_register(**values) -> Upload:
 
 
 def wrap(values: dict) -> dict:
-    return {name: sure(value) for name, value in values.items()}
+    return {
+        name: value if isinstance(value, Extracted) else sure(value)
+        for name, value in values.items()
+    }
 
 
 def complete_uploads(**replaced: Upload | None) -> list[Upload]:
@@ -128,4 +131,10 @@ CASES = {
     ),
     "vaara_tiedosto": [*complete_uploads(), INVOICE],
     "vaara_antaja": complete_uploads(tax=WRONG_ISSUER_TAX),
+    "ote_ilman_merkintoja": complete_uploads(
+        trade_register=trade_register(
+            bankruptcy=None, liquidation=None, restructuring=None, removed=None
+        )
+    ),
+    "konkurssi_toisella_sivulla": complete_uploads(trade_register=trade_register(bankruptcy=True)),
 }

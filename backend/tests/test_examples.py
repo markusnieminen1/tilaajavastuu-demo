@@ -30,3 +30,18 @@ def test_wrong_file_is_written_as_an_invoice(tmp_path):
     write_uploads(CASES["vaara_tiedosto"], tmp_path)
 
     assert "Lasku" in read_text(tmp_path / "lasku.pdf")
+
+
+def test_entry_can_be_written_on_the_second_page(tmp_path):
+    write_uploads(CASES["konkurssi_toisella_sivulla"], tmp_path, "Konkurssi:")
+
+    first, second = PdfReader(tmp_path / "kaupparekisteriote.pdf").pages
+    assert "Konkurssi" not in first.extract_text()
+    assert "Konkurssi: Kyllä" in second.extract_text()
+
+
+def test_unstated_entries_are_left_out(tmp_path):
+    write_uploads(CASES["ote_ilman_merkintoja"], tmp_path)
+
+    text = read_text(tmp_path / "kaupparekisteriote.pdf")
+    assert "Konkurssi" not in text and "None" not in text

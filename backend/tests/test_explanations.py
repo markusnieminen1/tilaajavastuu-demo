@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 import pytest
+from conftest import unsure
 
 from app.documents.schemas import DocumentType, Extracted, FileCheck, Status, TaxCertificateKind
 from app.rules.check import check_uploads
@@ -101,16 +102,20 @@ def checks_of(upload):
         ),
         (trade_register(), REMOVAL, PASSED, ["Ei."]),
         (trade_register(removed=True), REMOVAL, FAILED, ["Kyllä"]),
-        (trade_register(removed=None), REMOVAL, UNCLEAR, ["ei ilmoitettu"]),
+        (trade_register(removed=None), REMOVAL, PASSED, ["ei merkintää otteella"]),
+        (trade_register(removed=unsure(None)), REMOVAL, UNCLEAR, ["ei ilmoitettu"]),
         (trade_register(), BANKRUPTCY, PASSED, ["Konkurssi: Ei"]),
         (trade_register(bankruptcy=True), BANKRUPTCY, UNCLEAR, ["Konkurssi: Kyllä"]),
-        (trade_register(bankruptcy=None), BANKRUPTCY, UNCLEAR, ["ei ilmoitettu"]),
+        (trade_register(bankruptcy=None), BANKRUPTCY, PASSED, ["ei merkintää otteella"]),
+        (trade_register(bankruptcy=unsure(None)), BANKRUPTCY, UNCLEAR, ["ei ilmoitettu"]),
         (trade_register(), LIQUIDATION, PASSED, ["Selvitystila: Ei"]),
         (trade_register(liquidation=True), LIQUIDATION, UNCLEAR, ["Kyllä"]),
-        (trade_register(liquidation=None), LIQUIDATION, UNCLEAR, ["ei ilmoitettu"]),
+        (trade_register(liquidation=None), LIQUIDATION, PASSED, ["ei merkintää otteella"]),
+        (trade_register(liquidation=unsure(None)), LIQUIDATION, UNCLEAR, ["ei ilmoitettu"]),
         (trade_register(), RESTRUCTURING, PASSED, ["Saneerausmenettely: Ei"]),
         (trade_register(restructuring=True), RESTRUCTURING, UNCLEAR, ["Kyllä"]),
-        (trade_register(restructuring=None), RESTRUCTURING, UNCLEAR, ["ei ilmoitettu"]),
+        (trade_register(restructuring=None), RESTRUCTURING, PASSED, ["ei merkintää otteella"]),
+        (trade_register(restructuring=unsure(None)), RESTRUCTURING, UNCLEAR, ["ei ilmoitettu"]),
     ],
 )
 def test_check_explains_the_value_it_used(upload, label, status, texts):
@@ -225,3 +230,33 @@ def test_reason_is_not_sent_with_a_check():
     check = requirements([tax()])["Verovelka"].checks[0]
 
     assert set(check.model_dump()) == {"label", "status", "explanation", "section"}
+
+
+PAGES = "Kaikki sivut voitiin lukea"
+
+
+@pytest.mark.parametrize(
+    ("upload", "status"),
+    [
+        (trade_register(), UNCLEAR),
+        (trade_register(removed=True), FAILED),
+        (trade_register(bankruptcy=True), UNCLEAR),
+    ],
+    ids=["would pass", "fails anyway", "unclear anyway"],
+)
+def test_unread_page_stops_a_pass(upload, status):
+    upload = upload.model_copy(update={"pages_without_text": [2, 4]})
+
+    result = requirements([upload])["Kaupparekisteriote"]
+
+    assert result.status == status
+    check = result.checks[-1]
+    assert (check.label, check.status, check.section) == (PAGES, UNCLEAR, None)
+    assert "kaupparekisteriote.pdf sivuilta 2, 4" in check.explanation
+
+
+def test_fully_read_file_has_no_page_check():
+    result = requirements([trade_register()])["Kaupparekisteriote"]
+
+    assert result.status == PASSED
+    assert PAGES not in [check.label for check in result.checks]

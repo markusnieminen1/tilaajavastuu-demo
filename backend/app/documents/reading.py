@@ -31,9 +31,17 @@ def count_pages(content: bytes) -> int:
     return len(open_pdf(content).pages)
 
 
-def read_text(content: bytes) -> str:
+def read_pages(content: bytes) -> list[str]:
     reader = open_pdf(content)
     try:
-        return "\n".join(page.extract_text() for page in reader.pages).strip()
+        return [page.extract_text().strip() for page in reader.pages]
     except Exception as error:
         raise UnreadablePdf from error
+
+
+def read_text(content: bytes) -> str:
+    return "\n".join(read_pages(content)).strip()
+
+
+def pages_without_text(content: bytes) -> list[int]:
+    return [number for number, text in enumerate(read_pages(content), start=1) if not text]

@@ -17,6 +17,8 @@ from app.config import database_url
 from app.documents.reading import read_text
 from app.documents.schemas import Extraction, ModelCall
 from app.main import app
+from app.rules.common import MIN_CONFIDENCE
+from app.documents.schemas import Extracted
 from examples.cases import CASES
 from examples.generate import OUTPUT_DIR
 
@@ -38,6 +40,10 @@ class MemoryRunStore:
 
     def events(self, run_id):
         return list(self.runs.get(run_id, []))
+
+
+def unsure(value) -> Extracted:
+    return Extracted(value=value, confidence=MIN_CONFIDENCE - 0.01)
 
 
 def make_pdf(text: str = "", pages: int = 1) -> bytes:
