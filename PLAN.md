@@ -11,7 +11,7 @@
 3. **Check:** a mandatory step where Python rules return *pass*, *fail* or *unclear* with a section reference.
 4. **Answer:** the main agent explains the result, retrieves the legal basis (RAG) and drafts a request for missing documents. Unclear cases go to a human.
 
-A script loads the law and guidance into the database, split by section, through the API described in the README. Uploaded documents are not chunked or added to the search.
+A script loads the law and guidance into the database, split by section, through the API described in [app/README.md](app/README.md). Uploaded documents are not chunked or added to the search.
 
 **Stack:** Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript/React, pytest.
 
@@ -52,6 +52,6 @@ If time runs out, drop the second group of documents first, then the vision mode
 ## Open points
 
 - [ ] Tax debt: the law asks for a certificate of the amount owed, but mentions a payment agreement only for pension premiums. Is handing it to a human enough?
-- [ ] Language model and embedding model (README: Google or OpenAI). Azure AI Foundry would help the application.
+- [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application.
 - [ ] Hosting and Terraform
 - [ ] Upload size limit and how long documents are kept

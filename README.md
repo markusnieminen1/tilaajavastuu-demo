@@ -1,247 +1,50 @@
-# tilaajavastuu-rag
+# tilaajavastuu-demo
 
-Ideana toteuttaa RAG REST-rajapinta tilaajavastuulain (1233/2006) ja siihen liittyvien ohjeistusten tiedonhakuun. 
-Tämän projektin ulkopuolelle jää tekstin pilkkominen (chunking). 
+A demo that checks a subcontractor's documents against the Finnish Contractor's Liability Act (tilaajavastuulaki, 1233/2006).
 
-## Toiminnallisuudet 
-- tiedon lisääminen tietokantaan (valmiit tekstin osat, ei automaattista pilkkomista)
-- semanttinen haku tietokannasta
-- avainsanahaku tietokannasta 
+Before signing a contract, a contractor has to collect certain documents from its subcontractor, such as a tax debt certificate and proof of pension insurance. The user uploads these as PDFs, and the demo tells what is in order, what is missing or out of date, and which section of the law each result is based on.
 
-## Suunniteltu stack 
+> **Status:** early development. The structure and plan are in place, but the features are not built yet.
 
-- **Backend:** Python, FastAPI
-- **Tietokanta:** PostgreSQL + `pgvector`
-- **Embedding-malli:** Ulkoinen palveluntarjoaja (Google tai OpenAI)
+## How it works
 
----
+1. An extraction agent reads each PDF and returns structured data.
+2. Plain Python rules check the data and return *pass*, *fail* or *unclear*.
+3. The main agent explains the result, cites the law and drafts a request for missing documents.
+4. Unclear cases go to a human.
 
-### Projektin rakenne
+The model reads, code decides: a language model never makes the legal check itself.
+
+All companies and documents are made up. The demo is not legal advice.
+
+## Quickstart
+
+You need [uv](https://docs.astral.sh/uv/), which also installs the right Python version.
+
+```bash
+git clone https://github.com/markusnieminen1/tilaajavastuu-rag.git
+cd tilaajavastuu-rag
+uv run python -m app.main
+```
+
+For now this only prints a greeting. Steps for the API, database and frontend will be added as they are built.
+
+## Structure
 
 ```text
 .
-├── README.md
-├── app
-│   ├── __init__.py
-│   ├── api
-│   │   └── v1              # Handlerit
-│   │       ├── chunks.py   
-│   │       ├── health.py   
-│   │       ├── router.py   
-│   │       └── search.py 
-│   ├── config.py           # Lataa .env muuttujat sekä muun mahdollisen logiikan
-│   ├── database.py         # Tietokantayhteys
-│   ├── main.py
-│   ├── repository
-│   │   └── chunk_repo.py   # Kyselyt tietokantaan
-│   ├── schemas             # Pydantic mallit pyyntöihin
-│   │   ├── chunks.py
-│   │   ├── response.py
-│   │   └── search.py
-│   └── services
-│       ├── chunks.py
-│       ├── embeddings.py   # Integraatio kolmannen osapuolen rajapintaan
-│       └── search.py
-├── migrations              # Tietokannan versiot
-├── pyproject.toml
-└── tests
+├── app/          # Backend: API, agent, rules and RAG
+├── frontend/     # React UI
+├── migrations/   # Database versions
+├── tests/        # Mirrors app/
+├── CLAUDE.md     # Instructions for Claude Code
+└── PLAN.md       # Plan and open points
 ```
 
+Added when first needed: `data/` (law sources and sample PDFs), `evals/` (test cases and scoring) and `infra/` (Terraform).
 
+More detail: [backend](app/README.md), [frontend](frontend/README.md), [plan](PLAN.md).
 
-## Alustavat endpointit
+## Tech
 
-### `POST /api/v1/chunks`
-Lisää uusia tekstipaloja tietokantaan ja laskee niille embedding-vektorit.
-
-**Schema:**
-```json
-{
-  "$schema": "https://json-schema.org",
-  "title": "ChunkCreateRequest",
-  "type": "array",
-  "minItems": 1,
-  "items": {
-    "type": "object",
-    "required": ["content", "metadata"],
-    "additionalProperties": false,
-    "properties": {
-      "content": {
-        "type": "string",
-        "minLength": 1
-      },
-      "metadata": {
-        "type": "object",
-        "required": ["source"],
-        "additionalProperties": true,
-        "properties": {
-          "source": { "type": "string", "minLength": 1 },
-          "section": { "type": "string" },
-          "title": { "type": "string" },
-          "source_url": { "type": "string" }
-        }
-      }
-    }
-  }
-}
-```
-
-**Esimerkkipyyntö:**
-```json
-[
-  {
-    "content": "Tilaajan on pyydettävä sopimuspuolelta selvitys siitä, onko yritys merkitty ennakkoperintärekisteriin ja työnantajarekisteriin sekä arvonlisäverovelvollisten rekisteriin.",
-    "metadata": {
-      "source": "Tilaajavastuulaki 1233/2006",
-      "section": "5 §",
-      "title": "Tilaajan selvitysvelvollisuus",
-      "source_url": "https://finlex.fi"
-    }
-  }
-]
-```
-
----
-
-### `POST /api/v1/search/semantic`
-Hakee merkitykseltään lähimmät tekstipalat vektorihaulla (`pgvector`).
-
-**Schema:**
-```json
-{
-  "\$schema": "https://json-schema.org",
-  "title": "SemanticSearchRequest",
-  "type": "object",
-  "required": ["query"],
-  "additionalProperties": false,
-  "properties": {
-    "query": {
-      "type": "string",
-      "minLength": 1
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 20,
-      "default": 5
-    },
-    "filters": {
-      "type": "object",
-      "additionalProperties": true,
-      "default": {}
-    }
-  }
-}
-```
-
-**Esimerkkipyyntö:**
-```json
-{
-  "query": "Milloin tilaajan ei tarvitse pyytää selvityksiä?",
-  "limit": 3,
-  "filters": {
-    "source": "Tilaajavastuulaki 1233/2006"
-  }
-}
-```
-
----
-
-### `POST /api/v1/search/keyword`
-Hakee tekstipaloja avainsanoilla hyödyntäen PostgreSQL:n suomenkielistä täystekstihakua (`tsvector`).
-
-**Schema:**
-```json
-{
-  "\$schema": "https://json-schema.org",
-  "title": "KeywordSearchRequest",
-  "type": "object",
-  "required": ["query"],
-  "additionalProperties": false,
-  "properties": {
-    "query": {
-      "type": "string",
-      "minLength": 1
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 20,
-      "default": 5
-    },
-    "filters": {
-      "type": "object",
-      "additionalProperties": true,
-      "default": {}
-    }
-  }
-}
-```
-
-**Esimerkkipyyntö:**
-```json
-{
-  "query": "laiminlyöntimaksu 9 §",
-  "limit": 3,
-  "filters": {}
-}
-```
-
----
-
-### `GET /api/v1/health`
-Tarkistaa API-palvelun ja tietokantayhteyden tilan. Ei vaadi pyyntörunkoa (request body).
-
-**Esimerkkipyyntö:**
-```http
-GET /api/v1/health HTTP/1.1
-```
-
----
-
-### `DELETE /api/v1/chunks/{chunk_id}`
-Poistaa yksittäisen tekstipalan tietokannasta sen tunnisteen perusteella.
-
-**Polkuparametrit (Schema):**
-```json
-{
-  "type": "object",
-  "required": ["chunk_id"],
-  "properties": {
-    "chunk_id": {
-      "type": "string",
-      "format": "uuid"
-    }
-  }
-}
-```
-
-**Esimerkkipyyntö:**
-```http
-DELETE /api/v1/chunks/550e8400-e29b-41d4-a716-446655440000 HTTP/1.1
-```
-
----
-
-### `DELETE /api/v1/chunks?source={source}`
-Poistaa kaikki tiettyyn lähteeseen (`metadata.source`) kuuluvat tekstipalat.
-
-**Kyselyparametrit (Schema):**
-```json
-{
-  "type": "object",
-  "required": ["source"],
-  "properties": {
-    "source": {
-      "type": "string",
-      "minLength": 1
-    }
-  }
-}
-```
-
-**Esimerkkipyyntö:**
-```http
-DELETE /api/v1/chunks?source=Tilaajavastuulaki%201233%2F2006 HTTP/1.1
-```
-
+Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript and React.
