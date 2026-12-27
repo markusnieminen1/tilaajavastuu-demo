@@ -1,7 +1,9 @@
 import { MantineProvider } from '@mantine/core'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
+// The real styles decide whether the button can be clicked
+import '@mantine/dropzone/styles.css'
 import { LandingPage } from './LandingPage'
 
 const user = userEvent.setup({ applyAccept: false })
@@ -9,7 +11,7 @@ const user = userEvent.setup({ applyAccept: false })
 const onCheck = vi.fn()
 
 beforeEach(() => {
-  render(<LandingPage onCheck={onCheck} />, { wrapper: MantineProvider })
+  render(<LandingPage initialFiles={[]} onCheck={onCheck} />, { wrapper: MantineProvider })
 })
 
 function fileInput() {
@@ -29,6 +31,39 @@ test('upload is enabled when the page opens, and the check waits for a file', ()
   expect(checkButton().disabled).toBe(true)
   expect(screen.queryByRole('radio')).toBeNull()
   expect(screen.queryByRole('checkbox')).toBeNull()
+})
+
+test('the wanted documents are listed by name', () => {
+  expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    'Todistus työtapaturma- ja ammattitautivakuutuksesta',
+    'Todistus verojen maksamisesta tai verovelkatodistus',
+    'Todistus työeläkevakuutuksesta',
+    'Kaupparekisteriote',
+  ])
+})
+
+test('a click on the button reaches the file input', async () => {
+  const openDialog = vi.spyOn(fileInput(), 'click')
+  await user.click(screen.getByRole('button', { name: 'Valitse tiedostot' }))
+  expect(openDialog).toHaveBeenCalledTimes(1)
+})
+
+test('a chosen file is listed and can be checked', async () => {
+  await user.upload(fileInput(), pdf('vero.pdf'))
+  await screen.findByText('vero.pdf')
+  expect(checkButton().disabled).toBe(false)
+})
+
+test('a file dropped on the box is listed and can be checked', async () => {
+  const file = pdf('vero.pdf')
+  fireEvent.drop(screen.getByText('tai pudota ne tähän'), {
+    dataTransfer: {
+      types: ['Files'],
+      items: [{ kind: 'file', type: file.type, getAsFile: () => file }],
+    },
+  })
+  await screen.findByText('vero.pdf')
+  expect(checkButton().disabled).toBe(false)
 })
 
 test('files can be added in several drops and removed', async () => {
@@ -63,30 +98,30 @@ function pdfs(count: number) {
   return Array.from({ length: count }, (_, index) => pdf(`${index + 1}.pdf`))
 }
 
-test('exactly 10 files are accepted', async () => {
-  await user.upload(fileInput(), pdfs(10))
-  await screen.findByText('10.pdf')
+test('exactly 4 files are accepted', async () => {
+  await user.upload(fileInput(), pdfs(4))
+  await screen.findByText('4.pdf')
   expect(screen.queryByRole('alert')).toBeNull()
   expect(checkButton().disabled).toBe(false)
 })
 
-test('11 files at once are not added', async () => {
-  await user.upload(fileInput(), pdfs(11))
-  expect((await screen.findByRole('alert')).textContent).toContain('Enintään 10 tiedostoa.')
+test('5 files at once are not added', async () => {
+  await user.upload(fileInput(), pdfs(5))
+  expect((await screen.findByRole('alert')).textContent).toContain('enintään 4 tiedostoa.')
   expect(screen.queryByText('1.pdf')).toBeNull()
   expect(checkButton().disabled).toBe(true)
 })
 
-test('an 11th file in a later drop is not added, but a replacement is', async () => {
-  await user.upload(fileInput(), pdfs(10))
-  await screen.findByText('10.pdf')
-  await user.upload(fileInput(), pdf('11.pdf'))
+test('a 5th file in a later drop is not added, but a replacement is', async () => {
+  await user.upload(fileInput(), pdfs(4))
+  await screen.findByText('4.pdf')
+  await user.upload(fileInput(), pdf('5.pdf'))
   await screen.findByRole('alert')
-  expect(screen.queryByText('11.pdf')).toBeNull()
+  expect(screen.queryByText('5.pdf')).toBeNull()
 
-  await user.upload(fileInput(), pdf('10.pdf'))
+  await user.upload(fileInput(), pdf('4.pdf'))
   await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
-  expect(screen.getAllByRole('button', { name: /^Poista/ })).toHaveLength(10)
+  expect(screen.getAllByRole('button', { name: /^Poista/ })).toHaveLength(4)
 })
 
 test('the check starts with the chosen files', async () => {

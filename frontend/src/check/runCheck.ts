@@ -3,6 +3,9 @@ import type { CheckProgress, CheckResult, Requirement } from './checkResult'
 export const START_FAILED = 'Tarkistusta ei voitu aloittaa.'
 export const CONNECTION_LOST = 'Yhteys palvelimeen katkesi.'
 
+// The files have to be changed before a new try
+export class UploadRefused extends Error {}
+
 export async function createRun(files: File[]): Promise<string> {
   const form = new FormData()
   files.forEach((file) => form.append('files', file))
@@ -14,14 +17,15 @@ export async function createRun(files: File[]): Promise<string> {
   const body = await response.json().catch(() => null)
 
   if (response.ok) return body.id
-  throw new Error(typeof body?.detail === 'string' ? body.detail : START_FAILED)
+  if (typeof body?.detail !== 'string') throw new Error(START_FAILED)
+  throw response.status === 422 ? new UploadRefused(body.detail) : new Error(body.detail)
 }
 
 export function startCheck(
   run: Promise<string>,
   onProgress: (progress: CheckProgress) => void,
   onFinished: (result: CheckResult) => void,
-  onFailed: (message: string) => void,
+  onFailed: (error: Error) => void,
 ) {
   let source: EventSource | undefined
   let isStopped = false
@@ -31,7 +35,7 @@ export function startCheck(
       if (!isStopped) source = followRun(id, onProgress, onFinished, onFailed)
     },
     (error: Error) => {
-      if (!isStopped) onFailed(error.message)
+      if (!isStopped) onFailed(error)
     },
   )
 
@@ -45,7 +49,7 @@ function followRun(
   id: string,
   onProgress: (progress: CheckProgress) => void,
   onFinished: (result: CheckResult) => void,
-  onFailed: (message: string) => void,
+  onFailed: (error: Error) => void,
 ) {
   const source = new EventSource(`/api/v1/runs/${id}/events`)
   let progress: CheckProgress = { completedSteps: 0, requirements: [] }
@@ -68,12 +72,12 @@ function followRun(
   })
   on<{ message: string }>('failed', ({ message }) => {
     source.close()
-    onFailed(message)
+    onFailed(new Error(message))
   })
   // Left open, it would reconnect and receive every event again
   source.onerror = () => {
     source.close()
-    onFailed(CONNECTION_LOST)
+    onFailed(new Error(CONNECTION_LOST))
   }
 
   return source

@@ -14,23 +14,32 @@ This covers the landing page. The check view is described under [Check view](#ch
 One page with the upload field.
 
 ```text
- Tilaajavastuu-demo
+ Tilaajavastuu
+ Demo tarkistaa alihankkijan asiakirjoista ...
  ───────────────────────────────────────────
-   Pudota PDF-tiedostot tähän tai valitse ne
- Älä lataa Demoon tiedostoja, ...
+ Lisää nämä asiakirjat, ...
+  • four document names
+ Käytä vain keksittyjä asiakirjoja. ...
+ ┌─────────────────────────────────────────┐
+ │ [ Valitse tiedostot ] tai pudota ne tähän │
+ │ Enintään 4 PDF-tiedostoa, ...             │
+ └─────────────────────────────────────────┘
  [ Tarkista asiakirjat ]
 ```
 
 - Uploaded documents are assumed to be for a contract the act covers, so the page asks nothing about the contract.
-- A PDF upload field, with the note *Älä lataa Demoon tiedostoja, jotka sisältävät yksityistä tietoa.* under it.
+- A short description under the title says what the demo checks and what it does not. It is hidden in the check view, which has its own note.
+- The four wanted documents are listed by name, with the three-month age limit.
+- A note above the upload field asks for made-up documents only.
+- A PDF upload field with a plain border and a button. A rejected file shows an alert under it.
 - **Tarkista asiakirjat** starts the check and stays disabled until a file is added.
-- A file can be at most 5 MB, and there can be at most 10 files.
+- A file can be at most 5 MB, and there can be at most 4 files, one per wanted document. The backend allows 10.
 
 ### Tests
 
 - Upload is enabled when the page opens and the check is not.
 - Only PDF files are accepted.
-- 10 files are accepted and an 11th is not.
+- 4 files are accepted and a 5th is not.
 - Files can be added in several drops, replaced and removed.
 
 ## Check view
@@ -41,7 +50,8 @@ The check button creates one run in the backend. The view follows its events and
 - The requirements appear one by one, each with its status, reason, section and source file.
 - Rejected files are listed with their reason, then the extracted values. **Palaa alkuun** returns to the start.
 - A note says that only four requirements are checked and that a file's authenticity is not verified.
-- A rejected upload, a failed run or a lost connection shows *Tarkistus epäonnistui* with the reason and no verdict.
+- Refused files show *Tiedostoja ei hyväksytty* with one line per bad file. **Muuta tiedostoja** returns to the landing page with the files still chosen.
+- Any other rejected upload, a failed run or a lost connection shows *Tarkistus epäonnistui* with the reason and no verdict.
 - The statuses and the verdict come from the backend.
 
 ## Open points

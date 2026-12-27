@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: { '/api': apiProxy },
   },
   test: {
+    css: true,
     environment: 'jsdom',
     setupFiles: './src/testSetup.ts',
   },

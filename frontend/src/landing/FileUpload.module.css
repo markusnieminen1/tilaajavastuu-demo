@@ -1,8 +1,11 @@
 .dropzone {
-  border-color: var(--mantine-primary-color-filled);
+  padding: var(--mantine-spacing-lg);
+  border: 1px solid var(--mantine-color-gray-4);
 
-  &:hover {
+  &[data-accept] {
+    border-color: var(--mantine-primary-color-filled);
     background-color: var(--mantine-primary-color-0);
+    color: inherit;
   }
 }
 

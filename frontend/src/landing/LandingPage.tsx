@@ -1,18 +1,30 @@
 import { useState } from 'react'
-import { Box, Button } from '@mantine/core'
+import { Box, Button, List, Text } from '@mantine/core'
 import { FileUpload } from './FileUpload'
 
+const wantedDocuments = [
+  'Todistus työtapaturma- ja ammattitautivakuutuksesta',
+  'Todistus verojen maksamisesta tai verovelkatodistus',
+  'Todistus työeläkevakuutuksesta',
+  'Kaupparekisteriote',
+]
+
 type LandingPageProps = {
+  initialFiles: File[]
   onCheck: (files: File[]) => void
 }
 
-export function LandingPage({ onCheck }: LandingPageProps) {
-  const [files, setFiles] = useState<File[]>([])
+export function LandingPage({ initialFiles, onCheck }: LandingPageProps) {
+  const [files, setFiles] = useState(initialFiles)
 
   return (
     <Box py="xl">
+      <Text>Lisää nämä asiakirjat, kukin omana tiedostonaan. Ne saavat olla enintään kolme kuukautta vanhoja.</Text>
+      <List my="sm">
+        {wantedDocuments.map((name) => <List.Item key={name}>{name}</List.Item>)}
+      </List>
       <FileUpload files={files} onChange={setFiles} />
-      <Button mt="md" disabled={files.length === 0} onClick={() => onCheck(files)}>
+      <Button mt="lg" disabled={files.length === 0} onClick={() => onCheck(files)}>
         Tarkista asiakirjat
       </Button>
     </Box>
