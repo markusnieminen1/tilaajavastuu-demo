@@ -33,14 +33,13 @@ export function RequirementList({ requirements }: RequirementListProps) {
 }
 
 function RequirementDetails({ requirement }: { requirement: Requirement }) {
-  const { reason, section, sourceFile, checks } = requirement
+  const { status, reason, checks } = requirement
+  const isExplainedByCheck = checks.some((check) => check.explanation === reason)
 
   return (
     <Accordion.Panel>
-      <Text>{reason}</Text>
-      <Text size="sm" c="gray.7">{section}</Text>
-      {sourceFile && <Text size="sm" c="gray.7">Lähde: {sourceFile}</Text>}
-      <List listStyleType="none" spacing="md" mt="md" styles={{ itemWrapper: { display: 'block' } }}>
+      {status !== 'passed' && !isExplainedByCheck && <Text mb="md">{reason}</Text>}
+      <List listStyleType="none" spacing="md" styles={{ itemWrapper: { display: 'block' } }}>
         {checks.map((check) => (
           <List.Item key={check.label}>
             <CheckDetails check={check} />

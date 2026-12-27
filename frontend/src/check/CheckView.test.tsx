@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { CheckResult } from './checkResult'
+import type { CheckResult, Requirement } from './checkResult'
 import { CheckView } from './CheckView'
 import { UploadRefused } from './runCheck'
 import { fakeBackend, FakeEventSource, loseConnection, sendEvent } from './testBackend'
@@ -15,7 +15,14 @@ const result: CheckResult = {
       reason: 'Todistusta ei löytynyt.',
       section: 'Laki 1233/2006, 5 a §',
       sourceFile: null,
-      checks: [],
+      checks: [
+        {
+          label: 'Todistus löytyi',
+          status: 'missing',
+          explanation: 'Todistusta ei löytynyt.',
+          section: 'Laki 1233/2006, 5 a §',
+        },
+      ],
     },
     {
       name: 'Verovelka',
@@ -44,7 +51,14 @@ const result: CheckResult = {
       reason: 'Maksut on maksettu.',
       section: 'Laki 1233/2006, 5 § 1 mom. 4 kohta',
       sourceFile: 'elake.pdf',
-      checks: [],
+      checks: [
+        {
+          label: 'Todistus löytyi',
+          status: 'passed',
+          explanation: 'Todistus on tiedostossa elake.pdf.',
+          section: 'Laki 1233/2006, 5 § 1 mom. 4 kohta',
+        },
+      ],
     },
     {
       name: 'Kaupparekisteriote',
@@ -137,8 +151,33 @@ test('a requirement opens only after it has been checked', async () => {
   fireEvent.click(row)
   const panel = within(await screen.findByRole('region', { name: /^Verovelka/ }))
   panel.getByText('Yrityksellä on maksujärjestely.')
-  panel.getByText('Laki 1233/2006, 5 § 1 mom. 3 kohta')
-  panel.getByText('Lähde: vero.pdf')
+})
+
+async function openRow(requirement: Requirement) {
+  await renderView()
+  sendEvent('requirement', requirement)
+  const name = new RegExp(`^${requirement.name}`)
+  fireEvent.click(screen.getByRole('button', { name }))
+  return screen.findByRole('region', { name })
+}
+
+test('a missing row shows its reason and section only once, in the check', async () => {
+  const panel = await openRow(result.requirements[0])
+  expect(panel.textContent).toBe('Todistus löytyiPuuttuuTodistusta ei löytynyt.Laki 1233/2006, 5 a §')
+})
+
+test('a passed row shows only its checks', async () => {
+  const panel = await openRow(result.requirements[2])
+  expect(panel.textContent).toBe(
+    'Todistus löytyiKunnossaTodistus on tiedostossa elake.pdf.Laki 1233/2006, 5 § 1 mom. 4 kohta',
+  )
+})
+
+test('an unclear row starts with its reason when no check says the same', async () => {
+  const panel = await openRow(result.requirements[1])
+  expect(panel.textContent).toMatch(/^Yrityksellä on maksujärjestely\.Todistus on enintään/)
+  expect(panel.textContent).not.toContain('vero.pdf')
+  expect(panel.textContent).not.toContain('5 § 1 mom. 3 kohta')
 })
 
 test('an opened requirement lists every check with its status, explanation and section', async () => {

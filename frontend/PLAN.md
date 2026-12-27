@@ -47,7 +47,7 @@ One page with the upload field.
 The check button creates one run in the backend. The view follows its events and closes the connection when the run ends or the user leaves.
 
 - A heading shows the current step, then the verdict: *Puutteita*, *Tarkista käsin* or *Kunnossa*.
-- The requirements appear one by one, each with its status. Opening one shows the reason, section and source file, and every check with its own status, explanation and section.
+- The requirements appear one by one, each with its status. Opening one shows every check with its own status, explanation and section. The reason comes first if the requirement has not passed and no check says the same.
 - Rejected files are listed with their reason, then the extracted values. **Palaa alkuun** returns to the start.
 - A note says that only four requirements are checked and that a file's authenticity is not verified.
 - Refused files show *Tiedostoja ei hyväksytty* with one line per bad file. **Muuta tiedostoja** returns to the landing page with the files still chosen.
