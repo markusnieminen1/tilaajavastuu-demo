@@ -1,19 +1,10 @@
-import type { ContractType } from '../lib/applicability'
 import type { CheckProgress, CheckResult, Requirement } from './checkResult'
 
 export const START_FAILED = 'Tarkistusta ei voitu aloittaa.'
 export const CONNECTION_LOST = 'Yhteys palvelimeen katkesi.'
 
-export type CheckRequest = {
-  contractType: ContractType
-  files: File[]
-}
-
-export async function createRun({ contractType, files }: CheckRequest): Promise<string> {
+export async function createRun(files: File[]): Promise<string> {
   const form = new FormData()
-  form.append('contract_type', contractType)
-  // The check cannot be started for a contract below the limit
-  form.append('below_limit', 'false')
   files.forEach((file) => form.append('files', file))
 
   const response = await fetch('/api/v1/runs', { method: 'POST', body: form }).catch(() => {

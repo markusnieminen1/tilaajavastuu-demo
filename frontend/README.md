@@ -11,7 +11,7 @@ A minimal TypeScript and React UI for the demo. The landing page sends the files
 
 ## Boundaries
 
-- The UI only checks whether the law applies to the contract, and the [backend](../backend/README.md) repeats that check. All document checks happen in the backend, which also validates every upload again. The UI shows the statuses and the verdict it receives and computes none itself.
+- The documents are assumed to be for a contract the law covers. All checks happen in the [backend](../backend/README.md), which also validates every upload again. The UI shows the statuses and the verdict it receives and computes none itself.
 - There is no admin view for the law and guidance. A script loads them.
 
 ## Running
@@ -32,9 +32,8 @@ A check needs the backend running.
 
 ```text
 src/
-├── landing/     # Contract type, limit checkbox and file upload
-├── check/       # Backend client, progress, requirements, rejected files and extracted values
-└── lib/         # Applicability rule
+├── landing/     # File upload
+└── check/       # Backend client, progress, requirements, rejected files and extracted values
 ```
 
 Built with Vite, React, TypeScript and Mantine.

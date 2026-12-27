@@ -27,7 +27,7 @@ class MemoryRunStore:
     def __init__(self):
         self.runs = {}
 
-    def create(self, contract_type, code_version):
+    def create(self, code_version):
         run_id = uuid.uuid4()
         self.runs[run_id] = []
         return run_id

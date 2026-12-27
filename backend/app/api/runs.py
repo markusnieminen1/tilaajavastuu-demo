@@ -1,15 +1,14 @@
 import time
 from collections.abc import Iterable
 from datetime import date
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.agent.run import run_check
 from app.api.dependencies import get_reader, get_store
-from app.api.uploads import ContractType, read_uploads, refuse_if_not_covered
+from app.api.uploads import read_uploads
 from app.config import code_version
 
 router = APIRouter(prefix="/runs")
@@ -21,17 +20,15 @@ POLL_SECONDS = 0.2
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_run(
-    contract_type: Annotated[ContractType, Form()],
-    below_limit: Annotated[bool, Form()],
     files: list[UploadFile],
     background: BackgroundTasks,
     store=Depends(get_store),
     reader=Depends(get_reader),
 ):
-    refuse_if_not_covered(contract_type, below_limit)
+    # Every upload is assumed to be for a contract the law covers: the 4 § limits are not asked.
     contents = read_uploads(files)
-    run_id = store.create(contract_type, code_version())
-    store.add(run_id, "run", {"contractType": contract_type})
+    run_id = store.create(code_version())
+    store.add(run_id, "run", {})
     background.add_task(run_check, store, reader, run_id, contents, date.today())
     return {"id": run_id}
 

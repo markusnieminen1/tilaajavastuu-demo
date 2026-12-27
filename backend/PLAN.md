@@ -11,7 +11,7 @@ upload → read → extract → check rules → save result → questions
                 (model)   (code only)                 (model + RAG)
 ```
 
-1. **Upload:** check the contract type, file type and size, then create a run.
+1. **Upload:** check the file type and size, then create a run.
 2. **Read:** take the text layer of each PDF. If there is none, send page images to a vision model.
 3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence. A second subagent runs at the same time and judges what the file is and who issued it.
 4. **Check:** a mandatory graph step runs every rule. The model can't skip it or change its result.
@@ -21,7 +21,7 @@ upload → read → extract → check rules → save result → questions
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/v1/runs` | Contract type, limit checkbox and PDFs in, run id out |
+| `POST /api/v1/runs` | PDFs in, run id out |
 | `GET /api/v1/runs/{id}/events` | Progress as server-sent events |
 | `GET /api/v1/runs/{id}` | Result |
 | `GET /api/v1/runs/{id}/trace` | What happened in the run |
@@ -46,7 +46,7 @@ One pure function per requirement. It takes the extracted data and the check dat
 - **For every document:** not found is `missing`, and over three months old is `failed` (7 §).
 - **Our own checks:** low confidence, a missing value or business IDs that don't match are `unclear`.
 - **Verdict:** any `failed` or `missing` gives `incomplete`, otherwise any `unclear` gives `unclear`, otherwise `passed`.
-- **Applicability (4 §):** the law doesn't apply to a subcontract under €9,000 excl. VAT, or to agency work of at most 10 working days in total. Such a run is refused before any file is read.
+- **Applicability (4 §):** not checked. If documents are uploaded, the law is assumed to concern the contract, so its limits are not asked about.
 
 The sections come from Finlex's English translation (up to 70/2017). According to Edilex's amendment list, later changes only touch 3, 10 and 12 §. Check the current Finnish text when coding each rule.
 
@@ -67,14 +67,14 @@ The sections come from Finlex's English translation (up to 70/2017). According t
 
 Each run saves enough to show why it ended in its verdict:
 
-- **Run:** contract type, times, verdict, code version
+- **Run:** times, verdict, code version
 - **Files:** name, hash, text layer or vision model
 - **Steps:** name, times, status, error
 - **Model calls:** model, prompt version, output, tokens
 - **Results:** extracted fields with confidence, rule inputs and results, sources used
 - **Afterwards:** questions, answers and human decisions
 
-**Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Saved so far: the contract type and code version, each file's hash and whether it had text, the steps, each model call with its output and tokens, each result, and the type of an error.
+**Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Saved so far: the code version, each file's hash and whether it had text, the steps, each model call with its output and tokens, each result, and the type of an error.
 
 Traces are only added to, never edited. They hold no hidden model reasoning, API keys or full PDF contents. A failed step is saved, and that run never gets a verdict.
 
@@ -83,7 +83,7 @@ Traces are only added to, never edited. They hold no hidden model reasoning, API
 Each step is small, works on its own and comes with its tests.
 
 1. FastAPI app, health check, pytest
-2. Schemas, rules, verdict and applicability
+2. Schemas, rules and verdict
 3. Upload and its checks
 4. Example PDFs, text layer extraction
 5. LangGraph flow, events and saved runs. **Connect the frontend here: this is the first full demo.**
@@ -98,7 +98,7 @@ If time runs out, drop from the end.
 
 ## Tests
 
-- **Rules:** pass, fail, missing and unclear for each, and the boundaries: exactly three months, €9,000 and 10 days.
+- **Rules:** pass, fail, missing and unclear for each, and the boundaries, such as exactly three months.
 - **Flow:** every rule runs, events arrive in order, and a failed step gives no verdict. Model calls are replaced with fixed answers.
 - **Uploads:** wrong type, too large, broken PDF, and a PDF that tries to instruct the model.
 - **Model quality:** measured separately with the root plan's test cases.
@@ -108,7 +108,7 @@ If time runs out, drop from the end.
 - [x] Storage for runs and traces. Suggestion: PostgreSQL, since the law search needs it anyway. **Done:** PostgreSQL.
 - [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Opus 5.6. Vision and embeddings are open.
 - [x] The three months need a date to count from, and the UI doesn't ask for one. Suggestion: use the day of the check. **Decided:** the day of the check.
-- [ ] The UI sends the limit as a checkbox, so the backend can only repeat that answer. Testing the €9,000 and 10 day boundaries needs the actual number.
+- [x] The 4 § limits. **Decided:** not asked. Uploaded documents are assumed to concern a contract the law covers.
 - [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder. In the first eval all 73 values were right, the least sure at 0.93, so these clean examples cannot tell where the limit should be.
 - [ ] How long runs are kept.
 - [ ] Official names of the accepted insurers, and whether pension funds and foundations are added.

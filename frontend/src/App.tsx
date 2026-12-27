@@ -16,7 +16,7 @@ export function App() {
         <Divider />
         {run
           ? <CheckView run={run} onReturn={() => setRun(null)} />
-          : <LandingPage onCheck={(request) => setRun(createRun(request))} />}
+          : <LandingPage onCheck={(files) => setRun(createRun(files))} />}
       </Container>
     </>
   )

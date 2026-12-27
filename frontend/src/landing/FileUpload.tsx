@@ -8,12 +8,11 @@ const MAX_FILE_SIZE_MB = 5
 const MAX_FILE_COUNT = 10
 
 type FileUploadProps = {
-  disabled: boolean
   files: File[]
   onChange: (files: File[]) => void
 }
 
-export function FileUpload({ disabled, files, onChange }: FileUploadProps) {
+export function FileUpload({ files, onChange }: FileUploadProps) {
   const [rejection, setRejection] = useState<string | null>(null)
 
   function addFiles(newFiles: File[], rejections: FileRejection[]) {
@@ -38,7 +37,6 @@ export function FileUpload({ disabled, files, onChange }: FileUploadProps) {
       <Dropzone
         accept={PDF_MIME_TYPE}
         maxSize={MAX_FILE_SIZE_MB * 1024 * 1024}
-        disabled={disabled}
         className={classes.dropzone}
         rejectColor="gray"
         onDropAny={addFiles}

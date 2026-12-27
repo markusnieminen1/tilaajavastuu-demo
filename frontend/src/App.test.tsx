@@ -11,7 +11,6 @@ test('one click creates one run and one open connection in StrictMode', async ()
   const user = userEvent.setup()
   render(<StrictMode><App /></StrictMode>, { wrapper: MantineProvider })
 
-  await user.click(screen.getByLabelText('Alihankinta'))
   const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
   await user.upload(input, new File(['content'], 'vero.pdf', { type: 'application/pdf' }))
   await screen.findByText('vero.pdf')

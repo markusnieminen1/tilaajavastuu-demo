@@ -4,7 +4,7 @@ from app.database import PostgresRunStore
 
 def test_saved_events_come_back_in_order(engine):
     store = PostgresRunStore(database_url())
-    run_id = store.create("subcontract", "abc")
+    run_id = store.create("abc")
 
     store.add(run_id, "step", {"completedSteps": 1})
     store.add(run_id, "failed", {"message": "Virhe"})

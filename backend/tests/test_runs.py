@@ -12,8 +12,8 @@ REQUIREMENT_NAMES = ["Tapaturmavakuutus", "Verovelka", "Eläkevakuutus", "Kauppa
 
 
 def check(store, reader, files, check_date=CHECK_DATE):
-    run_id = store.create("subcontract", "test")
-    store.add(run_id, "run", {"contractType": "subcontract"})
+    run_id = store.create("test")
+    store.add(run_id, "run", {})
     run_check(store, reader, run_id, files, check_date)
     return run_id
 
@@ -51,9 +51,7 @@ def test_example_case_gets_the_verdict_of_the_plan(client, store, reader, case, 
 
 def test_upload_is_checked_in_the_background(client):
     files = [("files", (name, content)) for name, content in example_files("vaara_tiedosto").items()]
-    data = {"contract_type": "subcontract", "below_limit": "false"}
-
-    run_id = client.post("/api/v1/runs", data=data, files=files).json()["id"]
+    run_id = client.post("/api/v1/runs", files=files).json()["id"]
 
     result = client.get(f"/api/v1/runs/{run_id}").json()["result"]
     assert [file["file"] for file in result["rejectedFiles"]] == ["lasku.pdf"]
@@ -146,7 +144,7 @@ def test_trace_tells_what_happened_without_the_file_contents(client, store, read
 
 
 def test_run_without_a_final_event_is_running(client, store):
-    run_id = store.create("subcontract", "test")
+    run_id = store.create("test")
     store.add(run_id, "run", {})
 
     assert client.get(f"/api/v1/runs/{run_id}").json()["status"] == "running"

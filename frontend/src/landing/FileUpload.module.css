@@ -4,13 +4,6 @@
   &:hover {
     background-color: var(--mantine-primary-color-0);
   }
-
-  &[data-disabled] {
-    border-color: var(--mantine-color-gray-5);
-    background-color: transparent;
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
 }
 
 .fileIcon {

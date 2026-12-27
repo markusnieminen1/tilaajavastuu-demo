@@ -4,10 +4,9 @@ from app.documents.reading import MAX_FILE_BYTES
 from conftest import make_pdf
 
 
-def post(client, files, contract_type="subcontract", below_limit="false"):
+def post(client, files):
     return client.post(
         "/api/v1/runs",
-        data={"contract_type": contract_type, "below_limit": below_limit},
         files=[("files", (name, content, "application/pdf")) for name, content in files],
     )
 
@@ -26,25 +25,8 @@ def test_valid_upload_creates_a_run(client, store):
     assert [str(run_id) for run_id in store.runs] == [response.json()["id"]]
 
 
-@pytest.mark.parametrize(
-    ("contract_type", "limit"), [("subcontract", "9000"), ("agency", "10 työpäivää")]
-)
-def test_contract_under_the_limit_is_refused(client, store, contract_type, limit):
-    response = post(client, [("a.pdf", b"never read")], contract_type, below_limit="true")
-
-    assert response.status_code == 422
-    assert limit in response.json()["detail"]
-    assert store.runs == {}
-
-
-@pytest.mark.parametrize(
-    "data",
-    [{"contract_type": "other", "below_limit": "false"}, {"below_limit": "false"}],
-)
-def test_bad_input_is_refused(client, store, data):
-    files = [("files", ("a.pdf", make_pdf("x")))]
-
-    assert client.post("/api/v1/runs", data=data, files=files).status_code == 422
+def test_upload_without_files_is_refused(client, store):
+    assert client.post("/api/v1/runs").status_code == 422
     assert store.runs == {}
 
 

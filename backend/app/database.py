@@ -10,14 +10,10 @@ class PostgresRunStore:
     def __init__(self, url: str):
         self.engine = create_engine(url)
 
-    def create(self, contract_type: str, code_version: str) -> UUID:
-        query = text(
-            "INSERT INTO runs (contract_type, code_version)"
-            " VALUES (:contract_type, :code_version) RETURNING id"
-        )
+    def create(self, code_version: str) -> UUID:
+        query = text("INSERT INTO runs (code_version) VALUES (:code_version) RETURNING id")
         with self.engine.begin() as connection:
-            values = {"contract_type": contract_type, "code_version": code_version}
-            return connection.execute(query, values).scalar_one()
+            return connection.execute(query, {"code_version": code_version}).scalar_one()
 
     def add(self, run_id: UUID, kind: str, payload: dict) -> None:
         query = text(

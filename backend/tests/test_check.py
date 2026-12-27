@@ -1,10 +1,8 @@
 from datetime import date
-from decimal import Decimal
 
 import pytest
 
 from app.documents.schemas import Extracted, FileCheck, DocumentType, Status, Verdict
-from app.rules.applicability import is_agency_work_covered, is_subcontract_covered
 from app.rules.check import check_uploads, get_verdict
 from examples.cases import (
     CASES,
@@ -119,13 +117,3 @@ def test_results_are_in_the_order_the_ui_shows():
         "Kaupparekisteriote",
     ]
     assert set(statuses([]).values()) == {Status.MISSING}
-
-
-@pytest.mark.parametrize(("value", "covered"), [("8999.99", False), ("9000", True)])
-def test_subcontract_limit(value, covered):
-    assert is_subcontract_covered(Decimal(value)) is covered
-
-
-@pytest.mark.parametrize(("days", "covered"), [(10, False), (11, True)])
-def test_agency_work_limit(days, covered):
-    assert is_agency_work_covered(days) is covered

@@ -38,7 +38,7 @@ app/
 ├── api/             # Route handlers and upload checks
 ├── agent/           # LangGraph graph: read, extract, check
 ├── documents/       # PDF reading, schemas and display values
-├── rules/           # Legitimacy, requirement rules, verdict and applicability
+├── rules/           # Legitimacy, requirement rules and verdict
 ├── rag/             # Storing and searching the law and guidance (not built)
 └── llm/             # The only place that calls model APIs
 ```
@@ -59,10 +59,12 @@ More: [backend plan](PLAN.md) and [what each verdict needs](DOCUMENTS.md).
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/v1/runs` | Form fields `contract_type` (`subcontract` or `agency`), `below_limit` and `files` (PDFs). Returns the run id |
+| `POST /api/v1/runs` | Form field `files` (PDFs). Returns the run id |
 | `GET /api/v1/runs/{id}/events` | Server-sent events `step`, `requirement`, `finished` and `failed`, replayed from the start |
 | `GET /api/v1/runs/{id}` | Status and result |
 | `GET /api/v1/runs/{id}/trace` | Every saved event of the run |
+
+Every upload is assumed to be for a contract the law covers, so the 4 § limits are not asked about.
 
 An upload takes at most 10 files of 5 MB and 10 pages each, with different names. A run that is cut off by a server restart stays `running`.
 

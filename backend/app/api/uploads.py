@@ -1,7 +1,5 @@
 """Refuses an upload before a run is created."""
 
-from typing import Literal
-
 from fastapi import HTTPException, UploadFile
 
 from app.documents.reading import (
@@ -11,21 +9,6 @@ from app.documents.reading import (
     UnreadablePdf,
     count_pages,
 )
-from app.rules.applicability import MAX_EXEMPT_AGENCY_DAYS, MIN_SUBCONTRACT_VALUE
-
-ContractType = Literal["subcontract", "agency"]
-
-# 4 § 1 mom.
-NOT_COVERED = {
-    "subcontract": f"alihankinnan arvo alittaa {MIN_SUBCONTRACT_VALUE} euroa (alv 0 %)",
-    "agency": f"vuokratyö kestää enintään {MAX_EXEMPT_AGENCY_DAYS} työpäivää",
-}
-
-
-def refuse_if_not_covered(contract_type: ContractType, below_limit: bool) -> None:
-    if below_limit:
-        detail = f"Tilaajavastuulaki ei koske sopimusta, koska {NOT_COVERED[contract_type]} (4 §)."
-        raise HTTPException(422, detail)
 
 
 def check_content(name: str, content: bytes) -> None:
