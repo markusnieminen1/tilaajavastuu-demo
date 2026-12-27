@@ -227,6 +227,18 @@ test.each([
   returnToStart()
 })
 
+test('the model usage is shown last, only with a finished result', async () => {
+  await renderView()
+  expect(screen.queryByText(/listahintojen/)).toBeNull()
+
+  const used = { calls: 8, inputTokens: 100, outputTokens: 20, costUsd: 0.5 }
+  sendEvent('finished', { ...result, usage: { models: [{ model: 'm', ...used }], total: used } })
+
+  const button = screen.getByRole('button', { name: 'Palaa alkuun' })
+  const note = screen.getByText(/listahintojen/)
+  expect(button.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+})
+
 test('rejected files are listed with their reason', async () => {
   await renderView()
   sendEvent('finished', {

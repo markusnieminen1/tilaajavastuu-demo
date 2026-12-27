@@ -29,6 +29,19 @@ export type RejectedFile = {
   reason: string
 }
 
+export type TokenUsage = {
+  calls: number
+  inputTokens: number
+  outputTokens: number
+  // null when a model has no known price
+  costUsd: number | null
+}
+
+export type Usage = {
+  models: (TokenUsage & { model: string })[]
+  total: TokenUsage
+}
+
 export type CheckProgress = {
   completedSteps: number
   requirements: Requirement[]
@@ -39,6 +52,7 @@ export type CheckResult = {
   requirements: Requirement[]
   rejectedFiles: RejectedFile[]
   extractedValues: ExtractedValue[]
+  usage?: Usage
 }
 
 export const stepTitles = ['Luetaan asiakirjoja', 'Poimitaan tiedot', 'Tarkistetaan vaatimukset']

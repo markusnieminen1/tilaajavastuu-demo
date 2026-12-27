@@ -5,6 +5,7 @@ import {
 } from './checkResult'
 import classes from './CheckView.module.css'
 import { ExtractedValues } from './ExtractedValues'
+import { ModelUsage } from './ModelUsage'
 import { RejectedFiles } from './RejectedFiles'
 import { RequirementList } from './RequirementList'
 import { startCheck } from './runCheck'
@@ -78,6 +79,7 @@ export function CheckView({ run, onReturn }: CheckViewProps) {
           {result.rejectedFiles.length > 0 && <RejectedFiles files={result.rejectedFiles} />}
           <ExtractedValues values={result.extractedValues} />
           <Button mt="xl" onClick={onReturn}>Palaa alkuun</Button>
+          {result.usage && <ModelUsage usage={result.usage} />}
         </Box>
       )}
     </Box>
