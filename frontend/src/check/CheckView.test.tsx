@@ -15,6 +15,7 @@ const result: CheckResult = {
       reason: 'Todistusta ei löytynyt.',
       section: 'Laki 1233/2006, 5 a §',
       sourceFile: null,
+      checks: [],
     },
     {
       name: 'Verovelka',
@@ -22,6 +23,20 @@ const result: CheckResult = {
       reason: 'Yrityksellä on maksujärjestely.',
       section: 'Laki 1233/2006, 5 § 1 mom. 3 kohta',
       sourceFile: 'vero.pdf',
+      checks: [
+        {
+          label: 'Todistus on enintään 3 kuukautta vanha',
+          status: 'passed',
+          explanation: 'Todistus on päivätty 1.12.2026.',
+          section: 'Laki 1233/2006, 7 §',
+        },
+        {
+          label: 'Y-tunnus on sama kaikissa asiakirjoissa',
+          status: 'unclear',
+          explanation: 'Y-tunnusta ei voitu lukea.',
+          section: null,
+        },
+      ],
     },
     {
       name: 'Eläkevakuutus',
@@ -29,6 +44,7 @@ const result: CheckResult = {
       reason: 'Maksut on maksettu.',
       section: 'Laki 1233/2006, 5 § 1 mom. 4 kohta',
       sourceFile: 'elake.pdf',
+      checks: [],
     },
     {
       name: 'Kaupparekisteriote',
@@ -36,6 +52,7 @@ const result: CheckResult = {
       reason: 'Ote on liian vanha.',
       section: 'Laki 1233/2006, 5 § 1 mom. 2 kohta',
       sourceFile: 'ote.pdf',
+      checks: [],
     },
   ],
   rejectedFiles: [],
@@ -122,6 +139,18 @@ test('a requirement opens only after it has been checked', async () => {
   panel.getByText('Yrityksellä on maksujärjestely.')
   panel.getByText('Laki 1233/2006, 5 § 1 mom. 3 kohta')
   panel.getByText('Lähde: vero.pdf')
+})
+
+test('an opened requirement lists every check with its status, explanation and section', async () => {
+  await renderView()
+  sendEvent('requirement', result.requirements[1])
+  fireEvent.click(screen.getByRole('button', { name: /^Verovelka/ }))
+
+  const panel = within(await screen.findByRole('region', { name: /^Verovelka/ }))
+  expect(panel.getAllByRole('listitem').map((check) => check.textContent)).toEqual([
+    'Todistus on enintään 3 kuukautta vanhaKunnossaTodistus on päivätty 1.12.2026.Laki 1233/2006, 7 §',
+    'Y-tunnus on sama kaikissa asiakirjoissaTarkista käsinY-tunnusta ei voitu lukea.',
+  ])
 })
 
 test.each([

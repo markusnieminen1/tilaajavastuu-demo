@@ -1,12 +1,20 @@
 export type RequirementStatus = 'failed' | 'missing' | 'unclear' | 'passed'
 export type Verdict = 'incomplete' | 'unclear' | 'passed'
 
+export type RequirementCheck = {
+  label: string
+  status: RequirementStatus
+  explanation: string
+  section: string | null
+}
+
 export type Requirement = {
   name: string
   status: RequirementStatus
   reason: string
   section: string
   sourceFile: string | null
+  checks: RequirementCheck[]
 }
 
 export type ExtractedValue = {

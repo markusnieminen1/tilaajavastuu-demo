@@ -1,5 +1,7 @@
-import { Accordion, Badge, Group, Skeleton, Text } from '@mantine/core'
-import { requirementNames, type Requirement, type RequirementStatus } from './checkResult'
+import { Accordion, Badge, Group, List, Skeleton, Text } from '@mantine/core'
+import {
+  requirementNames, type Requirement, type RequirementCheck, type RequirementStatus,
+} from './checkResult'
 import classes from './CheckView.module.css'
 
 type RequirementListProps = {
@@ -31,25 +33,47 @@ export function RequirementList({ requirements }: RequirementListProps) {
 }
 
 function RequirementDetails({ requirement }: { requirement: Requirement }) {
-  const { reason, section, sourceFile } = requirement
+  const { reason, section, sourceFile, checks } = requirement
 
   return (
     <Accordion.Panel>
       <Text>{reason}</Text>
       <Text size="sm" c="gray.7">{section}</Text>
       {sourceFile && <Text size="sm" c="gray.7">Lähde: {sourceFile}</Text>}
+      <List listStyleType="none" spacing="md" mt="md" styles={{ itemWrapper: { display: 'block' } }}>
+        {checks.map((check) => (
+          <List.Item key={check.label}>
+            <CheckDetails check={check} />
+          </List.Item>
+        ))}
+      </List>
     </Accordion.Panel>
+  )
+}
+
+function CheckDetails({ check }: { check: RequirementCheck }) {
+  const { label, status, explanation, section } = check
+
+  return (
+    <>
+      <Group justify="space-between" align="flex-start" wrap="nowrap">
+        <Text fw={600}>{label}</Text>
+        <StatusLabel status={status} />
+      </Group>
+      <Text size="sm">{explanation}</Text>
+      {section && <Text size="sm" c="gray.7">{section}</Text>}
+    </>
   )
 }
 
 function StatusLabel({ status }: { status: RequirementStatus }) {
   switch (status) {
     case 'failed':
-      return <Badge className={classes.fadeIn} variant="outline" color="dark" tt="none">Ei kunnossa</Badge>
+      return <Badge flex="none" className={classes.fadeIn} variant="outline" color="dark" tt="none">Ei kunnossa</Badge>
     case 'missing':
-      return <Badge className={classes.fadeIn} variant="outline" color="dark" tt="none">Puuttuu</Badge>
+      return <Badge flex="none" className={classes.fadeIn} variant="outline" color="dark" tt="none">Puuttuu</Badge>
     case 'unclear':
-      return <Badge className={classes.fadeIn} variant="outline" color="gray" tt="none">Tarkista käsin</Badge>
+      return <Badge flex="none" className={classes.fadeIn} variant="outline" color="gray" tt="none">Tarkista käsin</Badge>
     case 'passed':
       return <Text className={classes.fadeIn} size="sm" c="gray.7">Kunnossa</Text>
   }
