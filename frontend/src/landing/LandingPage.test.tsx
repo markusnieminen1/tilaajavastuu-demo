@@ -42,6 +42,14 @@ test('the wanted documents are listed by name', () => {
   ])
 })
 
+test('the disclaimer about made-up documents is shown once, under the upload box', () => {
+  const disclaimer = screen.getByText(
+    'Käytä vain keksittyjä asiakirjoja. Älä lataa oikeiden yritysten tai ihmisten tietoja.',
+  )
+  const box = screen.getByText('tai pudota ne tähän')
+  expect(box.compareDocumentPosition(disclaimer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+})
+
 test('a click on the button reaches the file input', async () => {
   const openDialog = vi.spyOn(fileInput(), 'click')
   await user.click(screen.getByRole('button', { name: 'Valitse tiedostot' }))

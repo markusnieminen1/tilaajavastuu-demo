@@ -1,0 +1,26 @@
+.focus:focus-visible {
+  outline: 3px solid var(--mantine-color-black);
+  outline-offset: -1px;
+}
+
+/* A bar in the left margin is the one way to draw attention */
+.flag {
+  border-left: 4px solid var(--mantine-color-red-9);
+  padding-left: var(--mantine-spacing-sm);
+}
+
+.row {
+  border-left: 4px solid transparent;
+
+  &[data-status='failed'] {
+    border-left-color: var(--mantine-color-red-9);
+  }
+
+  &[data-status='unclear'] {
+    border-left-color: var(--mantine-color-black);
+  }
+}
+
+.file {
+  border-bottom: 1px solid var(--mantine-color-gray-4);
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Box, Button, Text, Title } from '@mantine/core'
+import marks from '../marks.module.css'
 import {
   requirementNames, stepTitles, type CheckProgress, type CheckResult, type Verdict,
 } from './checkResult'
@@ -46,7 +47,7 @@ export function CheckView({ run, onReturn }: CheckViewProps) {
     return (
       <Box py="xl">
         <Title order={2} aria-live="polite">Tarkistus epäonnistui</Title>
-        <Text role="alert" mt="xs">{error.message}</Text>
+        <Text role="alert" mt="xs" className={marks.flag}>{error.message}</Text>
         <Button mt="xl" onClick={onReturn}>Palaa alkuun</Button>
       </Box>
     )

@@ -1,5 +1,6 @@
 import { Box, Text } from '@mantine/core'
 import type { TokenUsage, Usage } from './checkResult'
+import classes from './CheckView.module.css'
 
 const count = new Intl.NumberFormat('fi-FI')
 const dollars = new Intl.NumberFormat('fi-FI', {
@@ -19,7 +20,7 @@ function describe(name: string, { calls, inputTokens, outputTokens, costUsd }: T
 
 export function ModelUsage({ usage: { models, total } }: { usage: Usage }) {
   return (
-    <Box mt="xl" fz="xs" c="gray.7">
+    <Box className={classes.usage} mt="xl" pt="xs" fz="sm" c="gray.7">
       {models.map(({ model, ...used }) => <Text key={model} inherit>{describe(model, used)}</Text>)}
       {models.length > 1 && <Text inherit>{describe('Yhteensä', total)}</Text>}
       <Text inherit>Kustannus on arvio Anthropicin listahintojen mukaan.</Text>

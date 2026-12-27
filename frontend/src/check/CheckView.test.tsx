@@ -310,3 +310,27 @@ test('the connection is closed when the view is left', async () => {
   act(() => unmount())
   expect(FakeEventSource.opened[0].isClosed).toBe(true)
 })
+
+test.each<[RequirementStatus, string]>([
+  ['passed', 'Kunnossa'],
+  ['failed', 'Ei kunnossa'],
+  ['unclear', 'Tarkista käsin'],
+  ['not_checked', 'Ei tarkistettu'],
+])('a %s row carries its status and shows it in words', async (status, word) => {
+  await renderView()
+  sendEvent('requirement', { ...result.requirements[2], status })
+
+  const row = screen.getByRole('button', { name: /^Eläkevakuutus/ })
+  expect(row.textContent).toBe(`Eläkevakuutus${word}`)
+  expect(row.closest('[data-status]')?.getAttribute('data-status')).toBe(status)
+})
+
+test('a rejected file is marked', async () => {
+  await renderView()
+  sendEvent('finished', {
+    ...result,
+    rejectedFiles: [{ file: 'muistio.pdf', reason: 'Asiakirjaa ei tunnistettu.' }],
+  })
+
+  expect(screen.getByText('muistio.pdf').closest('[data-status="failed"]')).not.toBeNull()
+})

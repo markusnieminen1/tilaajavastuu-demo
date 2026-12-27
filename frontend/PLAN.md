@@ -9,6 +9,16 @@ This covers the landing page. The check view is described under [Check view](#ch
 - Avoid AI clichés: no gradients, glow, sparkle icons, emoji, chat bubbles, decorative cards or marketing copy.
 - UI text is in Finnish, short and plain.
 
+## Look
+
+The page reads like a filled-in inspection record.
+
+- Thin rules separate things. No boxes, cards or badges, and every corner is square.
+- One way to draw attention: a bar in the left margin.
+- A status is a mark and a word, so it can be read without colour: check for passed, red cross for failed, question mark for unclear, dash for not checked.
+- Red means failed or a bad file and nothing else. Unclear is black. Green is for actions and progress.
+- Focus is a solid black outline.
+
 ## Landing page
 
 One page with the upload field.
@@ -19,19 +29,21 @@ One page with the upload field.
  ───────────────────────────────────────────
  Lisää nämä asiakirjat, ...
   • four document names
+ ═══════════════════════════════════════════
+ [ Valitse tiedostot ] tai pudota ne tähän
+ Enintään 4 PDF-tiedostoa, ...
+ ───────────────────────────────────────────
  Käytä vain keksittyjä asiakirjoja. ...
- ┌─────────────────────────────────────────┐
- │ [ Valitse tiedostot ] tai pudota ne tähän │
- │ Enintään 4 PDF-tiedostoa, ...             │
- └─────────────────────────────────────────┘
+   vero.pdf                           Poista
  [ Tarkista asiakirjat ]
 ```
 
 - Uploaded documents are assumed to be for a contract the act covers, so the page asks nothing about the contract.
 - A short description under the title says what the demo checks and what it does not. It is hidden in the check view, which has its own note.
 - The four wanted documents are listed by name, with the three-month age limit.
-- A note above the upload field asks for made-up documents only.
-- A PDF upload field with a plain border and a button. A rejected file shows an alert under it.
+- A small disclaimer directly under the upload field asks for made-up documents only.
+- A PDF upload field between two rules, with a button. A rejected file shows a message with a bar under it.
+- Each chosen file is a ruled row with a **Poista** link.
 - **Tarkista asiakirjat** starts the check and stays disabled until a file is added.
 - A file can be at most 5 MB, and there can be at most 4 files, one per wanted document. The backend allows 10.
 

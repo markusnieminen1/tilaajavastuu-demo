@@ -70,6 +70,16 @@ test('a refusal returns to the upload page with every file and marks the bad one
   expect(screen.queryByText('Syy: elake.pdf')).toBeNull()
 })
 
+test('only the rows of the bad files are marked, each with its reason', async () => {
+  await checkRefusedFiles()
+
+  const markedRows = [...document.querySelectorAll('[data-status="failed"]')]
+  expect(markedRows.map((row) => row.textContent)).toEqual([
+    'vero.pdfSyy: vero.pdfPoista',
+    'lasku.pdfSyy: lasku.pdfPoista',
+  ])
+})
+
 test('removing or replacing a bad file clears its mark', async () => {
   await checkRefusedFiles()
 
