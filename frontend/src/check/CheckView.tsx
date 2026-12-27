@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Box, Button, Stack, Text, Title } from '@mantine/core'
+import { Box, Button, Text, Title } from '@mantine/core'
 import {
   requirementNames, stepTitles, type CheckProgress, type CheckResult, type Verdict,
 } from './checkResult'
@@ -7,7 +7,7 @@ import classes from './CheckView.module.css'
 import { ExtractedValues } from './ExtractedValues'
 import { RejectedFiles } from './RejectedFiles'
 import { RequirementList } from './RequirementList'
-import { startCheck, UploadRefused } from './runCheck'
+import { startCheck } from './runCheck'
 import { StepProgress } from './StepProgress'
 
 const verdictTitles: Record<Verdict, string> = {
@@ -32,27 +32,14 @@ function verdictTitle(result: CheckResult) {
 type CheckViewProps = {
   run: Promise<string>
   onReturn: () => void
-  onChangeFiles: () => void
 }
 
-export function CheckView({ run, onReturn, onChangeFiles }: CheckViewProps) {
+export function CheckView({ run, onReturn }: CheckViewProps) {
   const [progress, setProgress] = useState<CheckProgress>({ completedSteps: 0, requirements: [] })
   const [result, setResult] = useState<CheckResult | null>(null)
   const [error, setError] = useState<Error | null>(null)
 
   useEffect(() => startCheck(run, setProgress, setResult, setError), [run])
-
-  if (error instanceof UploadRefused) {
-    return (
-      <Box py="xl">
-        <Title order={2} aria-live="polite">Tiedostoja ei hyväksytty</Title>
-        <Stack role="alert" gap="xs" mt="xs">
-          {error.message.split('\n').map((line) => <Text key={line}>{line}</Text>)}
-        </Stack>
-        <Button mt="xl" onClick={onChangeFiles}>Muuta tiedostoja</Button>
-      </Box>
-    )
-  }
 
   if (error) {
     return (

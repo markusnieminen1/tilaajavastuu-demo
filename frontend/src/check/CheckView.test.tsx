@@ -3,7 +3,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CheckResult, Requirement, RequirementStatus, Verdict } from './checkResult'
 import { CheckView } from './CheckView'
-import { UploadRefused } from './runCheck'
 import { fakeBackend, FakeEventSource, loseConnection, sendEvent } from './testBackend'
 
 const result: CheckResult = {
@@ -77,12 +76,11 @@ const result: CheckResult = {
 }
 
 const onReturn = vi.fn()
-const onChangeFiles = vi.fn()
 let unmount: () => void
 
 async function renderView(run = Promise.resolve('run-1')) {
   await act(async () => {
-    unmount = render(<CheckView run={run} onReturn={onReturn} onChangeFiles={onChangeFiles} />, { wrapper: MantineProvider }).unmount
+    unmount = render(<CheckView run={run} onReturn={onReturn} />, { wrapper: MantineProvider }).unmount
   })
 }
 
@@ -266,19 +264,6 @@ function expectErrorWithoutVerdict(message: string) {
   expect(screen.queryByRole('progressbar')).toBeNull()
   returnToStart()
 }
-
-test('refused files are listed on their own lines, and the files can be changed', async () => {
-  await renderView(Promise.reject(new UploadRefused('a.pdf: väärä asiakirja\nb.pdf: väärä antaja')))
-
-  expect(title()).toBe('Tiedostoja ei hyväksytty')
-  screen.getByText('a.pdf: väärä asiakirja')
-  screen.getByText('b.pdf: väärä antaja')
-  expect(FakeEventSource.opened).toHaveLength(0)
-
-  fireEvent.click(screen.getByRole('button', { name: 'Muuta tiedostoja' }))
-  expect(onChangeFiles).toHaveBeenCalled()
-  expect(onReturn).not.toHaveBeenCalled()
-})
 
 test('a rejected upload shows the message and opens no connection', async () => {
   const run = Promise.reject(new Error('Tiedosto ei ole PDF.'))

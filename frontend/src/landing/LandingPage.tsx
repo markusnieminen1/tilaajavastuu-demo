@@ -11,10 +11,11 @@ const wantedDocuments = [
 
 type LandingPageProps = {
   initialFiles: File[]
+  refusals: Map<File, string>
   onCheck: (files: File[]) => void
 }
 
-export function LandingPage({ initialFiles, onCheck }: LandingPageProps) {
+export function LandingPage({ initialFiles, refusals, onCheck }: LandingPageProps) {
   const [files, setFiles] = useState(initialFiles)
 
   return (
@@ -23,7 +24,7 @@ export function LandingPage({ initialFiles, onCheck }: LandingPageProps) {
       <List my="sm">
         {wantedDocuments.map((name) => <List.Item key={name}>{name}</List.Item>)}
       </List>
-      <FileUpload files={files} onChange={setFiles} />
+      <FileUpload files={files} refusals={refusals} onChange={setFiles} />
       <Button mt="lg" disabled={files.length === 0} onClick={() => onCheck(files)}>
         Tarkista asiakirjat
       </Button>

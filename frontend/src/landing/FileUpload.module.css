@@ -13,3 +13,13 @@
   flex-shrink: 0;
   color: var(--mantine-color-gray-7);
 }
+
+/* The mark of a refused file */
+.file[data-refused] {
+  border-left: 3px solid var(--mantine-color-red-8);
+  padding-left: var(--mantine-spacing-xs);
+}
+
+.reason {
+  color: var(--mantine-color-red-8);
+}

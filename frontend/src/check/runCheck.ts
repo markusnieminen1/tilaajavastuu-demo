@@ -1,10 +1,17 @@
-import type { CheckProgress, CheckResult, Requirement } from './checkResult'
+import type { CheckProgress, CheckResult, RejectedFile, Requirement } from './checkResult'
 
 export const START_FAILED = 'Tarkistusta ei voitu aloittaa.'
 export const CONNECTION_LOST = 'Yhteys palvelimeen katkesi.'
 
-// The files have to be changed before a new try
-export class UploadRefused extends Error {}
+// The named files have to be changed before a new try
+export class FilesRefused extends Error {
+  files: RejectedFile[]
+
+  constructor(message: string, files: RejectedFile[]) {
+    super(message)
+    this.files = files
+  }
+}
 
 export async function createRun(files: File[]): Promise<string> {
   const form = new FormData()
@@ -18,7 +25,7 @@ export async function createRun(files: File[]): Promise<string> {
 
   if (response.ok) return body.id
   if (typeof body?.detail !== 'string') throw new Error(START_FAILED)
-  throw response.status === 422 ? new UploadRefused(body.detail) : new Error(body.detail)
+  throw body.files ? new FilesRefused(body.detail, body.files) : new Error(body.detail)
 }
 
 export function startCheck(

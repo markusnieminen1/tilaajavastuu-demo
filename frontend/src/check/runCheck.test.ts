@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { CONNECTION_LOST, createRun, START_FAILED, startCheck, UploadRefused } from './runCheck'
+import { CONNECTION_LOST, createRun, START_FAILED, startCheck, FilesRefused } from './runCheck'
 import { fakeBackend, FakeEventSource } from './testBackend'
 
 const files = [new File(['a'], 'vero.pdf'), new File(['b'], 'elake.pdf')]
@@ -24,13 +24,20 @@ test('a rejected upload throws the message from the backend', async () => {
     .rejects.toThrow('Tiedosto on liian suuri.')
 })
 
-test('refused files throw a refusal, and other rejections do not', async () => {
-  fakeBackend(422, { detail: 'a.pdf: väärä asiakirja' })
-  await expect(createRun(files)).rejects.toThrow('a.pdf: väärä asiakirja')
-  await expect(createRun(files)).rejects.toBeInstanceOf(UploadRefused)
+test.each([413, 415, 422])('a %i that names files throws them as a refusal', async (status) => {
+  const refused = [{ file: 'a.pdf', reason: 'väärä asiakirja' }]
+  fakeBackend(status, { detail: 'a.pdf: väärä asiakirja', files: refused })
 
+  const error = await createRun(files).catch((thrown) => thrown)
+
+  expect(error).toBeInstanceOf(FilesRefused)
+  expect(error.files).toEqual(refused)
+})
+
+test('a rejection that names no file is not a refusal of files', async () => {
   fakeBackend(503, { detail: 'Asiakirjoja ei voitu tunnistaa.' })
-  await expect(createRun(files)).rejects.not.toBeInstanceOf(UploadRefused)
+
+  await expect(createRun(files)).rejects.not.toBeInstanceOf(FilesRefused)
 })
 
 test('a validation error list is replaced with a general message', async () => {

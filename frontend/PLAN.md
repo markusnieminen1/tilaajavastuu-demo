@@ -51,7 +51,8 @@ The check button creates one run in the backend. The view follows its events and
 - The requirements appear one by one, each with its status. Opening one shows every check with its own status, explanation and section. The reason comes first if the requirement has not passed and no check says the same.
 - Rejected files are listed with their reason, then the extracted values. **Palaa alkuun** returns to the start.
 - A note says that only four requirements are checked and that a file's authenticity is not verified.
-- Refused files show *Tiedostoja ei hyväksytty* with one line per bad file. **Muuta tiedostoja** returns to the landing page with the files still chosen.
+- The progress view is shown while the files are sent, so they cannot be sent twice.
+- A refusal that names files returns to the landing page with the files still chosen. Each bad file is marked and has its reason next to it. Removing or replacing a file clears its mark.
 - Any other rejected upload, a failed run or a lost connection shows *Tarkistus epäonnistui* with the reason and no verdict.
 - The statuses and the verdict come from the backend.
 

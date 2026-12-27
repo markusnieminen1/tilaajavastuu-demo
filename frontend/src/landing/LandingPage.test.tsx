@@ -11,7 +11,7 @@ const user = userEvent.setup({ applyAccept: false })
 const onCheck = vi.fn()
 
 beforeEach(() => {
-  render(<LandingPage initialFiles={[]} onCheck={onCheck} />, { wrapper: MantineProvider })
+  render(<LandingPage initialFiles={[]} refusals={new Map()} onCheck={onCheck} />, { wrapper: MantineProvider })
 })
 
 function fileInput() {
