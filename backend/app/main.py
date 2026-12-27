@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 
 from app.api.router import router
+from app.api.uploads import FilesRefused, answer_files_refused
 from app.config import ENV_FILE
 
 
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="tilaajavastuu-demo", lifespan=lifespan)
 app.include_router(router)
+app.add_exception_handler(FilesRefused, answer_files_refused)
 
 
 if __name__ == "__main__":

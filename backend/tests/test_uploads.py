@@ -46,6 +46,10 @@ def test_upload_without_files_is_refused(client, store):
     assert store.runs == {}
 
 
+def refused(response):
+    return [(file["file"], file["reason"]) for file in response.json()["files"]]
+
+
 @pytest.mark.parametrize(("size", "status"), [(MAX_FILE_BYTES, 201), (MAX_FILE_BYTES + 1, 413)])
 def test_file_size_limit(client, size, status):
     content = pdf_of_size(size)
@@ -77,10 +81,34 @@ def test_unreadable_file_refuses_the_whole_upload(client, store, content):
     assert store.runs == {}
 
 
+@pytest.mark.parametrize(
+    ("content", "status", "reason"),
+    [
+        (pdf_of_size(MAX_FILE_BYTES + 1), 413, "Tiedosto on yli 5 Mt."),
+        (b"GIF89a", 415, "Tiedosto ei ole luettava PDF."),
+        (make_pdf("x", 11), 415, "Tiedostossa on yli 10 sivua."),
+    ],
+    ids=["too large", "unreadable", "too many pages"],
+)
+def test_refusal_of_one_file_names_it(client, content, status, reason):
+    response = post(client, [("good.pdf", make_pdf("x")), ("bad.pdf", content)])
+
+    assert response.status_code == status
+    assert refused(response) == [("bad.pdf", reason)]
+    assert "bad.pdf" in response.json()["detail"]
+
+
+def test_too_many_files_is_about_no_single_file(client):
+    files = [(f"{number}.pdf", make_pdf("x")) for number in range(11)]
+
+    assert "files" not in post(client, files).json()
+
+
 def test_two_files_with_one_name_are_refused(client, store):
     response = post(client, [("a.pdf", make_pdf("x")), ("a.pdf", make_pdf("y"))])
 
     assert response.status_code == 422
+    assert refused(response) == [("a.pdf", "Kahdella tiedostolla on sama nimi.")]
     assert store.runs == {}
 
 
@@ -145,10 +173,12 @@ def test_every_bad_file_is_named_on_its_own_line(client, reader):
         known_file(reader, "vero.pdf"),
     ]
 
-    lines = post(client, files).json()["detail"].split("\n")
+    response = post(client, files)
 
+    lines = response.json()["detail"].split("\n")
     assert [line.split(":")[0] for line in lines] == ["lasku.pdf", "skannaus.pdf"]
     assert lines[1] == f"skannaus.pdf: {NO_TEXT}"
+    assert [f"{file}: {reason}" for file, reason in refused(response)] == lines
 
 
 def test_no_model_is_asked_about_a_file_without_text(client, reader, monkeypatch):
