@@ -92,7 +92,7 @@ Each step is small, works on its own and comes with its tests.
 8. Vision model for scanned PDFs
 9. Human decisions
 
-**Progress:** steps 1 and 2 are done. The example PDFs from step 4 and the trace tables for step 5 exist already. CI (GitHub Actions) comes with step 3.
+**Progress:** steps 1 and 2 are done. The example PDFs from step 4 and the trace tables for step 5 exist already. CI (GitHub Actions) was planned for step 3 and is set up already.
 
 If time runs out, drop from the end.
 

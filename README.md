@@ -50,6 +50,18 @@ The UI does not call the backend yet: it shows an example result.
 
 Tests: `uv run python -m pytest` in `backend/` and `npm test` in `frontend/`.
 
+## CI
+
+GitHub Actions runs `.github/workflows/tests.yml`:
+
+| Event | Backend | Frontend |
+|---|---|---|
+| Pull request into `main` | tests | tests, lint, build |
+| Push to `main` | tests | tests, lint, build |
+| Pull request into another branch | tests, if `backend/` changed | tests, if `frontend/` changed |
+
+A change under `.github/` runs both sides. The check to require on `main` is `main-gate`. CI has no PostgreSQL, so the migration tests are skipped there.
+
 ## Structure
 
 ```text
