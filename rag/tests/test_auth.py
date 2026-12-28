@@ -6,6 +6,8 @@ from app.main import app
 TOKEN = "test-token"
 PATHS = [
     ("POST", "/api/v1/chunks"),
+    ("GET", "/api/v1/chunks/sources"),
+    ("GET", "/api/v1/chunks/citations"),
     ("DELETE", "/api/v1/chunks?source=x"),
     ("DELETE", "/api/v1/chunks/00000000-0000-0000-0000-000000000000"),
     ("POST", "/api/v1/search/semantic"),

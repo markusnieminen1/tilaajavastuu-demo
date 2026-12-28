@@ -44,6 +44,8 @@ Under `/api/v1`. The request schemas are [below](#request-schemas).
 |---|---|
 | `POST /chunks` | `201 {"ids": [...]}`, in the order of the request |
 | `POST /search/semantic`, `POST /search/keyword` | `{"results": [{id, content, metadata, score}]}`, best first |
+| `GET /chunks/sources` | `{"sources": [...]}`, each once, at most 1000 |
+| `GET /chunks/citations?source=` | `{"citations": [{source, section, subsection, title, source_url}]}`, each once, at most 1000. Without a source, of all sources |
 | `DELETE /chunks/{id}` | `{"deleted": 1}`, `404` for an unknown id |
 | `DELETE /chunks?source=` | `{"deleted": n}` |
 | `GET /health` | `{"status": "ok"}`, `503` if the database or its tables are missing |

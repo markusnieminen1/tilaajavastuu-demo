@@ -4,6 +4,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from app.repository.chunk_repo import MAX_LISTED
+
 LAW = "Tilaajavastuulaki 1233/2006"
 
 
@@ -108,3 +110,71 @@ def test_deleting_without_a_source_deletes_nothing(client, engine, params):
 
     assert client.delete("/api/v1/chunks", params=params).status_code == 422
     assert rows(engine) == 1
+
+
+def citation(source=LAW, **values):
+    empty = dict.fromkeys(["section", "subsection", "title", "source_url"])
+    return {"source": source, **empty, **values}
+
+
+def list_citations(client, **params):
+    return client.get("/api/v1/chunks/citations", params=params).json()["citations"]
+
+
+def test_listing_sources_gives_each_once(client):
+    client.post("/api/v1/chunks", json=[chunk("a"), chunk("b"), chunk("c", source="Ohje")])
+
+    response = client.get("/api/v1/chunks/sources")
+
+    assert (response.status_code, response.json()) == (200, {"sources": ["Ohje", LAW]})
+
+
+def test_listing_without_chunks_is_empty(client):
+    assert client.get("/api/v1/chunks/sources").json() == {"sources": []}
+    assert list_citations(client) == []
+
+
+def test_citations_of_one_source_are_unique_and_in_the_order_of_the_law(client):
+    wanted = [
+        {"section": "10 §"},
+        {"section": "5 a §"},
+        {"section": "5 §", "subsection": "2 mom."},
+        {"section": "5 §", "subsection": "1 mom.", "title": "Selvitykset", "source_url": "u"},
+    ]
+    chunks = [chunk("a", **values) for values in [*wanted, wanted[0]]]
+    client.post("/api/v1/chunks", json=[*chunks, chunk("b", source="Ohje")])
+
+    assert list_citations(client, source=LAW) == [
+        citation(**wanted[3]),
+        citation(**wanted[2]),
+        citation(**wanted[1]),
+        citation(**wanted[0]),
+    ]
+
+
+@pytest.mark.parametrize("params", [{}, {"source": ""}])
+def test_citations_without_a_source_cover_all_sources(client, params):
+    client.post("/api/v1/chunks", json=[chunk("a"), chunk("b", source="Ohje")])
+
+    assert list_citations(client, **params) == [citation("Ohje"), citation()]
+
+
+def test_citations_of_an_unknown_source(client):
+    client.post("/api/v1/chunks", json=[chunk("a")])
+
+    assert list_citations(client, source="Muu") == []
+
+
+def test_citations_of_a_source_with_a_nul_are_refused(client):
+    response = client.get("/api/v1/chunks/citations", params={"source": "a\x00"})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("count", [MAX_LISTED, MAX_LISTED + 1])
+def test_lists_stop_at_the_limit(client, count):
+    chunks = [chunk("a", source=f"s{n:04}", section=f"{n} §") for n in range(count)]
+    client.post("/api/v1/chunks", json=chunks)
+
+    assert len(client.get("/api/v1/chunks/sources").json()["sources"]) == MAX_LISTED
+    assert len(list_citations(client)) == MAX_LISTED
