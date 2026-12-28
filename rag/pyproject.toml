@@ -1,0 +1,22 @@
+[project]
+name = "tilaajavastuu-rag"
+version = "0.1.0"
+description = "Stores and searches the Contractor's Liability Act"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.169.0",
+    "httpx2>=2.18.2",
+    "psycopg[binary]>=3.3.11",
+    "python-dotenv>=1.2.5",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
