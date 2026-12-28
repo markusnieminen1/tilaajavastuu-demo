@@ -119,7 +119,7 @@ def engine(monkeypatch):
         with server.connect() as connection:
             connection.execute(text(f"CREATE DATABASE {name}"))
     except OperationalError:
-        pytest.skip("PostgreSQL is not running: docker compose up -d db")
+        pytest.skip("PostgreSQL is not running: docker compose -f local/docker-compose.yml up -d db")
 
     url = make_url(database_url()).set(database=name).render_as_string(hide_password=False)
     monkeypatch.setenv("DATABASE_URL", url)

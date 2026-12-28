@@ -16,10 +16,10 @@ services:
       retries: 30
 
   backend:
-    build: backend
+    build: ../backend
     image: ${REGISTRY:-local}/tilaajavastuu-backend:latest
     env_file:
-      - path: .env
+      - path: ../.env
         required: false
     environment:
       # Overrides the local address in .env
@@ -37,7 +37,7 @@ services:
       retries: 30
 
   rag:
-    build: rag
+    build: ../rag
     image: ${REGISTRY:-local}/tilaajavastuu-rag:latest
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/tilaajavastuu
@@ -55,7 +55,7 @@ services:
       retries: 30
 
   frontend:
-    build: frontend
+    build: ../frontend
     image: ${REGISTRY:-local}/tilaajavastuu-frontend:latest
     environment:
       SITE_PASSWORD: ${SITE_PASSWORD:-}

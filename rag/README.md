@@ -4,19 +4,19 @@ Stores the Contractor's Liability Act (1233/2006) in chunks and searches it, by 
 
 ## Running
 
-The service needs the PostgreSQL of the repo root (image `pgvector/pgvector:pg17`) and, for adding chunks and for semantic search, a Featherless key: `FEATHERLESS_API_KEY` in the root `.env`, see [.example.env](../.example.env).
+The service needs the PostgreSQL of `local/docker-compose.yml` (image `pgvector/pgvector:pg17`) and, for adding chunks and for semantic search, a Featherless key: `FEATHERLESS_API_KEY` in the root `.env`, see [.example.env](../.example.env).
 
 The whole app, from the repo root:
 
 ```bash
-docker compose up -d --build --wait
-docker compose exec rag python -m loader    # loads the law, once
+docker compose -f local/docker-compose.yml --env-file .env up -d --build --wait
+docker compose -f local/docker-compose.yml exec rag python -m loader    # loads the law, once
 ```
 
 Only the service, from `rag/`:
 
 ```bash
-docker compose up -d --wait db
+docker compose -f ../local/docker-compose.yml up -d --wait db
 uv run alembic upgrade head        # creates the schema rag
 uv run python -m app.main          # http://127.0.0.1:8001, reloads on changes
 uv run python -m loader            # loads the law into the running service
@@ -28,7 +28,7 @@ The tests call no model and need no key. They create and drop their own database
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `RAG_DATABASE_URL`, `DATABASE_URL` | Database, the first one set wins | the local one of `docker compose` |
+| `RAG_DATABASE_URL`, `DATABASE_URL` | Database, the first one set wins | the local one of `local/docker-compose.yml` |
 | `FEATHERLESS_API_KEY` | Key of the embedding provider | none |
 | `EMBEDDING_MODEL` | Embedding model | `Qwen/Qwen3-Embedding-4B` |
 | `RAG_URL` | Where the loader and the eval reach the service | `http://127.0.0.1:8001` |

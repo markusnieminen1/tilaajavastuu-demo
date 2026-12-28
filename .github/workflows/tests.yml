@@ -99,7 +99,7 @@ jobs:
       SITE_PASSWORD: only-for-this-test
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose up -d --build --wait
+      - run: docker compose -f local/docker-compose.yml up -d --build --wait
       - run: bash .github/scripts/check_lock.sh http://127.0.0.1:8080 "$SITE_PASSWORD"
 
   # The one check the branch rule requires. A light run gets another name, so it can't satisfy main.
@@ -132,5 +132,5 @@ jobs:
           USERNAME: ${{ secrets.UPCLOUD_CONTAINER_REGISTRY_USERNAME }}
           PASSWORD: ${{ secrets.UPCLOUD_CONTAINER_REGISTRY }}
         run: docker login "$REGISTRY" --username "$USERNAME" --password-stdin <<<"$PASSWORD"
-      - run: docker compose build $SERVICES
-      - run: docker compose push $SERVICES
+      - run: docker compose -f local/docker-compose.yml build $SERVICES
+      - run: docker compose -f local/docker-compose.yml push $SERVICES

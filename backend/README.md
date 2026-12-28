@@ -13,7 +13,7 @@ From `backend/`:
 
 ```bash
 cp .example.env .env               # settings; the API keys go in the .env of the repo root
-docker compose up -d --wait db     # PostgreSQL 17 on 127.0.0.1:5432
+docker compose -f ../local/docker-compose.yml up -d --wait db     # PostgreSQL 17 on 127.0.0.1:5432
 uv run alembic upgrade head        # create the tables
 uv run python -m app.main          # http://127.0.0.1:8000, reloads on changes
 uv run python -m pytest            # the database tests are skipped if PostgreSQL is down
@@ -21,7 +21,7 @@ uv run python -m examples.generate # write the example PDFs to examples/pdf/
 uv run python -m evals.run         # example PDFs through the real model, costs money
 ```
 
-The compose file is in the repo root and also starts the whole app, see the [root README](../README.md). Run Python as a module (`-m`) so that `app` is found. The server reads the `.env` of the repo root and then `backend/.env` when it starts. The environment wins over both, and the root file over the backend one. `ANTHROPIC_API_KEY` is needed, `DATABASE_URL` overrides the local database and `RAG_URL` the address of the law search (`http://127.0.0.1:8001`). Don't copy over an `.env` that already holds your key.
+The compose file is in `local/` and also starts the whole app, see the [root README](../README.md). Run Python as a module (`-m`) so that `app` is found. The server reads the `.env` of the repo root and then `backend/.env` when it starts. The environment wins over both, and the root file over the backend one. `ANTHROPIC_API_KEY` is needed, `DATABASE_URL` overrides the local database and `RAG_URL` the address of the law search (`http://127.0.0.1:8001`). Don't copy over an `.env` that already holds your key.
 
 The tests call no model and need no key. The eval takes case names (`uv run python -m evals.run vaara_antaja`); without them it runs all of them. A second model (Claude Sonnet 5.6) also reads each PDF itself, without seeing the first answers, and the eval lists where the two disagree. Only the comparison with the true data decides the exit code.
 
