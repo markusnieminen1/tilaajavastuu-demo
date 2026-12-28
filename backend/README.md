@@ -16,7 +16,7 @@ From `backend/`:
 
 ```bash
 cp .example.env .env               # then add your Anthropic API key
-docker compose up -d --wait        # PostgreSQL 17 on 127.0.0.1:5432
+docker compose up -d --wait db     # PostgreSQL 17 on 127.0.0.1:5432
 uv run alembic upgrade head        # create the tables
 uv run python -m app.main          # http://127.0.0.1:8000, reloads on changes
 uv run python -m pytest            # the database tests are skipped if PostgreSQL is down
@@ -24,7 +24,7 @@ uv run python -m examples.generate # write the example PDFs to examples/pdf/
 uv run python -m evals.run         # example PDFs through the real model, costs money
 ```
 
-Run Python as a module (`-m`) so that `app` is found. The server reads `.env` when it starts: `ANTHROPIC_API_KEY`, and `DATABASE_URL` to override the local database. Don't copy over an `.env` that already holds your key.
+The compose file is in the repo root and also starts the whole app, see the [root README](../README.md). Run Python as a module (`-m`) so that `app` is found. The server reads `.env` when it starts: `ANTHROPIC_API_KEY`, and `DATABASE_URL` to override the local database. Don't copy over an `.env` that already holds your key.
 
 The tests call no model and need no key. The eval takes case names (`uv run python -m evals.run vaara_antaja`); without them it runs all of them. A second model (Claude Sonnet 5.6) also reads each PDF itself, without seeing the first answers, and the eval lists where the two disagree. Only the comparison with the true data decides the exit code.
 
@@ -50,7 +50,7 @@ evals/            # Model quality with the example PDFs
 examples/         # Made-up uploads (cases.py) and the PDF generator
 migrations/       # Alembic: runs and trace_events
 tests/            # pytest
-docker-compose.yml
+Dockerfile        # Creates the tables, then starts the server
 ```
 
 More: [backend plan](PLAN.md) and [what each verdict needs](DOCUMENTS.md).

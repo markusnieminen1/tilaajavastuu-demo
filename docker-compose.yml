@@ -1,0 +1,48 @@
+name: tilaajavastuu-demo
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tilaajavastuu
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+  backend:
+    build: backend
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      # Overrides the local address in .env
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/tilaajavastuu
+      CODE_VERSION: ${CODE_VERSION:-docker}
+      # From the shell if set there, as in a deployment, otherwise from .env
+      ANTHROPIC_API_KEY:
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 2s
+      retries: 30
+
+  frontend:
+    build: frontend
+    environment:
+      SITE_PASSWORD: ${SITE_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db-data:

@@ -29,6 +29,8 @@ npm run build    # type check and production build
 
 A check needs the backend running.
 
+The `Dockerfile` builds the UI and serves it with nginx, which passes `/api` on to the backend (`nginx.conf`). The site is locked with the password in `SITE_PASSWORD` (`password.sh`).
+
 ## Structure
 
 ```text
