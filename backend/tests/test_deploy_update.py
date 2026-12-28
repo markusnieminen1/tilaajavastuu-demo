@@ -24,13 +24,13 @@ def run_update(tmp_path):
     return run
 
 
-def test_pulls_and_then_restarts_without_building(run_update):
+def test_pulls_and_then_restarts(run_update):
     code, calls = run_update()
 
     assert code == 0
     assert calls == [
         "compose pull --quiet backend rag frontend",
-        "compose up -d --no-build --wait",
+        "compose up -d --wait",
         "image prune --force",
     ]
 

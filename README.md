@@ -29,19 +29,10 @@ git clone https://github.com/markusnieminen1/tilaajavastuu-demo.git
 cd tilaajavastuu-demo
 ```
 
-With [Docker](https://www.docker.com/) alone, from the repo root:
+There are two ways to run the whole app with Docker, each with its own instructions:
 
-```bash
-cp .example.env .env                    # first time only: API keys and a password for the site
-CODE_VERSION=$(git rev-parse --short HEAD) docker compose up -d --build --wait
-docker compose exec rag python -m loader # first time only: loads the law
-```
-
-The `.env` needs `ANTHROPIC_API_KEY` to read documents and answer questions, `FEATHERLESS_API_KEY` for the law search ([Featherless](https://featherless.ai/) embeddings) and `SITE_PASSWORD`.
-
-The site is at http://127.0.0.1:8080. nginx is in front of everything: it asks for the user name `demo` and the password, serves the UI and passes `/api` on to the backend. Without a password it does not start. `CODE_VERSION` is saved with each run. The ports are open to this machine only. Don't open them before there is HTTPS: without it the password travels unencrypted.
-
-`SITE_PASSWORD` and `ANTHROPIC_API_KEY` can also be set in the shell, which overrides the files. A deployment will pass them from GitHub Secrets; it is not built, because the host is not chosen.
+- [local/](local/README.md): build and run from this repo
+- [deploy/](deploy/README.md): run the images from the container registry on a server
 
 ### Development
 
@@ -51,7 +42,7 @@ Backend, at http://127.0.0.1:8000 (API docs at `/docs`):
 
 ```bash
 cp .example.env .env           # first time only: add the API keys
-docker compose up -d --wait db # PostgreSQL
+docker compose -f local/docker-compose.yml up -d --wait db # PostgreSQL
 cd backend
 uv run alembic upgrade head    # create the tables
 uv run python -m app.main
@@ -85,10 +76,10 @@ GitHub Actions runs `.github/workflows/tests.yml`:
 | Event | Backend | Frontend |
 |---|---|---|
 | Pull request into `main` | tests | tests, lint, build |
-| Push to `main` | tests | tests, lint, build |
+| Push to `main` | tests, if `backend/` changed | tests, if `frontend/` changed; lint, build |
 | Pull request into another branch | tests, if `backend/` changed | tests, if `frontend/` changed |
 
-Pull requests into `main` and pushes to it also build the Docker images and check that the site is locked. `rag/` has its own job with a pgvector database. A change under `.github/` runs all sides. The check to require on `main` is `main-gate`. The backend job has no PostgreSQL, so its database tests are skipped there.
+Pull requests into `main` and pushes to it also build the Docker images and check that the site is locked. `rag/` has its own job with a pgvector database. A change under `.github/` runs all sides. After a push to `main` passes, the images of the changed parts are pushed to the registry, which needs the secrets `UPCLOUD_CONTAINER_REGISTRY_ADDRESS`, `UPCLOUD_CONTAINER_REGISTRY_USERNAME` and `UPCLOUD_CONTAINER_REGISTRY` (the password). The check to require on `main` is `main-gate`. The backend job has no PostgreSQL, so its database tests are skipped there.
 
 ## Structure
 
@@ -100,10 +91,11 @@ Pull requests into `main` and pushes to it also build the Docker images and chec
 │   ├── examples/     # Made-up documents and the test cases
 │   ├── migrations/   # Database versions
 │   └── tests/        # Backend tests
+├── deploy/            # What the server runs: compose file and update script
 ├── frontend/          # React UI
+├── local/             # Compose file that builds from the repo
 ├── rag/               # Law search: its own API, loader and evaluation
 ├── CLAUDE.md          # Instructions for Claude Code
-├── docker-compose.yml # Database, backend, law search and UI
 └── PLAN.md            # Plan and open points
 ```
 
