@@ -1,6 +1,6 @@
 # tilaajavastuu-demo
 
-A demo that checks a subcontractor's documents against the Finnish Contractor's Liability Act (tilaajavastuulaki). The plan is in [PLAN.md](PLAN.md) and the backend, including the RAG API, is described in [app/README.md](app/README.md).
+A demo that checks a subcontractor's documents against the Finnish Contractor's Liability Act (tilaajavastuulaki). The plan is in [PLAN.md](PLAN.md) and the backend, including the RAG API, is described in [backend/README.md](backend/README.md).
 
 ## Claude's role
 
@@ -32,6 +32,11 @@ Code should read as if one person wrote it for another.
 - Pick the simplest solution that works. No abstractions or settings for a possible future.
 - No comments that repeat the code, no needless docstrings, no try/except just in case.
 - Follow the style of the surrounding code.
+
+## Frontend
+
+- Less is more: keep the UI minimal, use premade components where possible and avoid AI clichés.
+- Follow the plan in [frontend/PLAN.md](frontend/PLAN.md).
 
 ## Project principles
 

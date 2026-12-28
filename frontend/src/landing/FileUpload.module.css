@@ -1,0 +1,12 @@
+.dropzone {
+  padding: var(--mantine-spacing-lg) 0;
+  border: 0 solid var(--mantine-color-black);
+  border-width: 2px 0 1px;
+
+  &[data-accept] {
+    border-color: var(--mantine-primary-color-filled);
+    border-width: 4px 0 1px;
+    background-color: var(--mantine-primary-color-0);
+    color: inherit;
+  }
+}

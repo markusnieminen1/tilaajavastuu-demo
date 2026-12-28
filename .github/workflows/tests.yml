@@ -1,0 +1,150 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Pushes to main run one at a time and in order, so an older one never overwrites newer images.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'main' || github.run_id }}
+  queue: max
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.scopes.outputs.full }}
+      backend: ${{ steps.scopes.outputs.backend }}
+      frontend: ${{ steps.scopes.outputs.frontend }}
+      rag: ${{ steps.scopes.outputs.rag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: scopes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_BRANCH: ${{ github.base_ref }}
+          BASE_COMMIT: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash .github/scripts/scopes.sh "$EVENT" "$BASE_BRANCH" "$BASE_COMMIT" >> "$GITHUB_OUTPUT"
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run python -m pytest -rs
+
+  rag:
+    needs: changes
+    if: needs.changes.outputs.rag == 'true'
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tilaajavastuu
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-retries 30
+    defaults:
+      run:
+        working-directory: rag
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run python -m pytest -rs
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx vitest run
+      - if: needs.changes.outputs.full == 'true'
+        run: npm run lint
+      - if: needs.changes.outputs.full == 'true'
+        run: npm run build
+
+  docker:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SITE_PASSWORD: only-for-this-test
+      RAG_API_TOKEN: only-for-this-test
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f local/docker-compose.yml up -d --build --wait
+      - run: bash .github/scripts/check_lock.sh http://127.0.0.1:8080 "$SITE_PASSWORD"
+      # The server's compose file and nginx config, on the images built above
+      - run: |
+          cp deploy/.example.env deploy/.env
+          REGISTRY=local docker compose -f deploy/docker-compose.yml up -d --wait
+      - run: bash .github/scripts/check_lock.sh http://127.0.0.1:8080 "$SITE_PASSWORD"
+      # The law search is past the site password and asks for its own token
+      - run: |
+          health=http://127.0.0.1:8080/rag/api/v1/health
+          [[ $(curl -s -m 10 -o /dev/null -w '%{http_code}' "$health") == 401 ]]
+          curl -fsS -m 10 -H "Authorization: Bearer $RAG_API_TOKEN" "$health"
+          docs=http://127.0.0.1:8080/rag/docs
+          [[ $(curl -s -m 10 -o /dev/null -w '%{http_code}' "$docs") == 401 ]]
+          curl -fsS -m 10 -u "demo:$SITE_PASSWORD" "$docs" | grep -q /rag/openapi.json
+
+  # The one check the branch rule requires. A light run gets another name, so it can't satisfy main.
+  gate:
+    name: ${{ (github.event_name == 'push' || github.base_ref == 'main') && 'main-gate' || 'branch-gate' }}
+    needs: [changes, backend, rag, frontend, docker]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
+  publish:
+    needs: [changes, gate]
+    # !cancelled() keeps the job from being skipped just because an unchanged side was skipped
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.gate.result == 'success' &&
+      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' ||
+      needs.changes.outputs.rag == 'true')
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: ${{ secrets.UPCLOUD_CONTAINER_REGISTRY_ADDRESS }}
+      SERVICES: >-
+        ${{ needs.changes.outputs.backend == 'true' && 'backend' || '' }}
+        ${{ needs.changes.outputs.rag == 'true' && 'rag' || '' }}
+        ${{ needs.changes.outputs.frontend == 'true' && 'frontend' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          USERNAME: ${{ secrets.UPCLOUD_CONTAINER_REGISTRY_USERNAME }}
+          PASSWORD: ${{ secrets.UPCLOUD_CONTAINER_REGISTRY }}
+        run: docker login "$REGISTRY" --username "$USERNAME" --password-stdin <<<"$PASSWORD"
+      - run: docker compose -f local/docker-compose.yml build $SERVICES
+      - run: docker compose -f local/docker-compose.yml push $SERVICES

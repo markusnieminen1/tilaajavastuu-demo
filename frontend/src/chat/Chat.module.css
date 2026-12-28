@@ -1,0 +1,13 @@
+.chat {
+  border-top: 2px solid var(--mantine-color-black);
+}
+
+.answer {
+  border-bottom: 1px solid var(--mantine-color-gray-4);
+}
+
+/* Text from the model and the sources keeps its line breaks and never overflows */
+.text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
