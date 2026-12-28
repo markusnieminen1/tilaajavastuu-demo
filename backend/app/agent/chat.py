@@ -1,10 +1,11 @@
 """model <-> tools, until the model answers. The model can search, and nothing else."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from operator import add
 from typing import Annotated, TypedDict
 
 from anthropic.types import Message
+from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from app.agent.citations import build_answer
@@ -35,7 +36,12 @@ def text_block(text: str) -> dict:
 
 def build_chat_graph(chat, law_search, record: Callable[[str, dict], None]):
     def model(state: State):
-        response, call = chat.reply(state["messages"], state["searches"] < MAX_SEARCHES)
+        write = get_stream_writer()
+        response, call = chat.reply(
+            state["messages"],
+            state["searches"] < MAX_SEARCHES,
+            lambda text: write(("text", {"text": text})),
+        )
         record_call(record, None, "chat", call)
         # The content goes back exactly as it came, thinking blocks included
         turn = {"role": "assistant", "content": response.content}
@@ -55,6 +61,7 @@ def build_chat_graph(chat, law_search, record: Callable[[str, dict], None]):
         return [search_result(chunk) for chunk in chunks], chunks
 
     def tools(state: State):
+        get_stream_writer()(("search", {}))
         searches, results, found = state["searches"], [], []
         for block in state["response"].content:
             if block.type != "tool_use":
@@ -80,17 +87,29 @@ def build_chat_graph(chat, law_search, record: Callable[[str, dict], None]):
     return graph.compile()
 
 
-def answer_question(chat, law_search, record, context: str, question: str) -> Answer:
+def stream_answer(
+    chat, law_search, record, context: str, question: str
+) -> Iterator[tuple[str, dict | Answer]]:
+    """Yields each "text" as it is written, a "search" that voids the text before it, and last
+    the whole "answer", which replaces the text."""
     message = {"role": "user", "content": [text_block(context), text_block(question)]}
     state = {"messages": [message], "found": [], "searches": 0}
-    state = build_chat_graph(chat, law_search, record).invoke(state)
-    response = state["response"]
+    graph = build_chat_graph(chat, law_search, record)
+    for mode, chunk in graph.stream(state, stream_mode=["custom", "values"]):
+        if mode == "custom":
+            yield chunk
+        else:
+            state = chunk
+    yield "answer", whole_answer(question, state["response"], state["found"])
+
+
+def whole_answer(question: str, response: Message, found: list[dict]) -> Answer:
     if response.stop_reason == "refusal":
         return Answer(question=question, parts=[AnswerPart(text=REFUSED, sources=[])], sources=[])
     # A cut-off answer may have lost the condition that changes its meaning
     if response.stop_reason != "end_turn":
         raise ModelDidNotAnswer(response.stop_reason)
-    answer = build_answer(question, response.content, state["found"])
+    answer = build_answer(question, response.content, found)
     if not "".join(part.text for part in answer.parts).strip():
         raise ModelDidNotAnswer("no text")
     return answer

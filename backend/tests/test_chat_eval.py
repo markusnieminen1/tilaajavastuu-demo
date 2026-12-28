@@ -5,6 +5,7 @@ import pytest
 
 from app.api.questions import MAX_LENGTH, MAX_QUESTIONS
 from evals import chat
+from fakes import sse
 
 QUOTE = "Tämän lain nojalla esitetyt tiedot"
 AGE = chat.Question("age", "Kuinka vanha?", ("7 §",))
@@ -119,6 +120,7 @@ class FakeBackend:
         self.asked = []
         self.created = 0
         self.status = 200
+        self.event = ("answer", answer("Lähteet eivät kata tätä."))
         self.changes_result = False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -130,7 +132,7 @@ class FakeBackend:
             self.trace.append(model_call(0.4))
             if self.changes_result:
                 self.result = {"verdict": "incomplete"}
-            return httpx.Response(self.status, json=answer("Lähteet eivät kata tätä."))
+            return httpx.Response(self.status, text=": ping\n\n" + sse(*self.event))
         if request.method == "POST":
             self.created += 1
             return httpx.Response(201, json={"id": "new"})
@@ -209,6 +211,15 @@ def test_error_status_fails_the_question(backend, run_eval):
 
     assert code == 1
     assert "FAIL HTTP 503" in output
+
+
+def test_failed_event_fails_the_question(backend, run_eval):
+    backend.event = ("failed", {"message": "Vastausta ei saatu."})
+
+    code, output = run_eval("--only", "recipe")
+
+    assert code == 1
+    assert "FAIL failed: {'message': 'Vastausta ei saatu.'}" in output
 
 
 def test_changed_result_fails_the_question(backend, run_eval):

@@ -60,7 +60,7 @@ More: [backend plan](PLAN.md) and [what each verdict needs](DOCUMENTS.md).
 | `GET /api/v1/runs/{id}/events` | Server-sent events `step`, `requirement`, `finished` and `failed`, replayed from the start |
 | `GET /api/v1/runs/{id}` | Status and result. Each requirement lists its `checks` with an explanation, and `usage` sums the model calls, tokens and estimated cost |
 | `GET /api/v1/runs/{id}/trace` | Every saved event of the run |
-| `POST /api/v1/runs/{id}/questions` | A question about a finished run, answered with cited sources |
+| `POST /api/v1/runs/{id}/questions` | A question about a finished run, answered as server-sent events with cited sources |
 | `GET /api/v1/runs/{id}/questions` | The answers so far, oldest first |
 
 Every upload is assumed to be for a contract the law covers, so the 4 § limits are not asked about.
@@ -78,7 +78,16 @@ An upload takes at most 10 files of 5 MB and 10 pages each, with different names
 
 ## Questions
 
-`POST` takes `{"question": "..."}`, 1 to 500 characters, and answers:
+`POST` takes `{"question": "..."}`, 1 to 500 characters, and answers with server-sent events:
+
+| Event | Data |
+|---|---|
+| `text` | `{"text": "..."}`, the next piece of the answer as the model writes it |
+| `search` | `{}`, the model searches the law: the text so far was not the answer |
+| `answer` | The whole answer, which replaces the text. Always the last event of a successful question |
+| `failed` | `{"message": "..."}`, the last event when the law search or the model fails. The text so far must be dropped |
+
+The data of `answer`:
 
 ```json
 {
@@ -90,8 +99,8 @@ An upload takes at most 10 files of 5 MB and 10 pages each, with different names
 }
 ```
 
-The joined `parts` are the answer in plain text. `sources` holds only what was cited and is empty when nothing was. Errors: `404` unknown run, `409` run not finished, `422` bad question, `429` after 20 questions about a run, `503` law search or model unavailable.
+The joined `parts` are the answer in plain text. `sources` holds only what was cited and is empty when nothing was. Errors: `404` unknown run, `409` run not finished, `422` bad question, `429` after 20 questions about a run. These come before the stream starts, as normal JSON responses.
 
 Claude Sonnet 5.6 has one tool, `search_law`, which asks the [rag service](../rag/README.md) both by meaning and by words, at most 3 times per question. All hits by meaning come first and hits by words only add to them, at most 8 chunks. The chunks go to the model as search results with citations on, so the sources and quotes come from the API's citations and never from the text the model wrote.
 
-The model is told the statuses, check explanations, extracted values and the last 3 questions as data, never the text of a document. A question cannot change the result. A refusal by the model is answered with a fixed sentence, and a cut-off answer is not shown. Failed questions count towards the 20. The trace saves the question, searches, model calls with their cost, and the answer or the type of the error. The limit is held by a lock in one server process.
+The model is told the statuses, check explanations, extracted values and the last 3 questions as data, never the text of a document. A question cannot change the result. A refusal by the model is answered with a fixed sentence, and a cut-off answer ends in `failed`. In both cases text may already have been streamed, so only `answer` counts. Failed questions count towards the 20. The trace saves the question, searches, model calls with their cost, and the answer or the type of the error. The limit is held by a lock in one server process.

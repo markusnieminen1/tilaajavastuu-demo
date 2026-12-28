@@ -3,6 +3,8 @@
 The run and the search results are only ever passed as data.
 """
 
+from collections.abc import Callable
+
 import anthropic
 
 from app.documents.schemas import ModelCall
@@ -70,9 +72,9 @@ class ClaudeChat:
         self.client = client
 
     def reply(
-        self, messages: list[dict], may_search: bool
+        self, messages: list[dict], may_search: bool, on_text: Callable[[str], None]
     ) -> tuple[anthropic.types.Message, ModelCall]:
-        response = self.client.messages.create(
+        with self.client.messages.stream(
             model=MODEL,
             max_tokens=MAX_TOKENS,
             system=SYSTEM,
@@ -81,7 +83,10 @@ class ClaudeChat:
             tool_choice={"type": "auto" if may_search else "none"},
             output_config={"effort": "medium"},
             messages=messages,
-        )
+        ) as stream:
+            for text in stream.text_stream:
+                on_text(text)
+            response = stream.get_final_message()
         # The trace holds no hidden reasoning
         shown = [
             block.model_dump(mode="json", exclude_none=True)

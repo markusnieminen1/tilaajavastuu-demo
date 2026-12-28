@@ -1,6 +1,8 @@
 """A Claude and a RAG service that answer what a test tells them to."""
 
 import json
+from contextlib import contextmanager
+from types import SimpleNamespace
 
 import httpx
 from anthropic.types import Message
@@ -106,9 +108,48 @@ class FakeClaude:
         self.requests = []
         self.messages = self
 
-    def create(self, **request) -> Message:
+    @contextmanager
+    def stream(self, **request):
         self.requests.append(request | {"messages": list(request["messages"])})
         answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if isinstance(answer, Exception):
             raise answer
-        return Message.model_validate(answer)
+        whole = Message.model_validate(answer)
+        yield SimpleNamespace(
+            text_stream=(block.text for block in whole.content if block.type == "text"),
+            get_final_message=lambda: whole,
+        )
+
+
+def sse(kind: str, data: dict) -> str:
+    return f"event: {kind}\ndata: {json.dumps(data)}\n\n"
+
+
+def block_deltas(block: dict) -> tuple[dict, list[dict]]:
+    """A content block as the API streams it: how it starts, and what is added to it."""
+    if block["type"] == "tool_use":
+        delta = {"type": "input_json_delta", "partial_json": json.dumps(block["input"])}
+        return block | {"input": {}}, [delta]
+    if block["type"] == "thinking":
+        delta = {"type": "signature_delta", "signature": block["signature"]}
+        return block | {"signature": ""}, [delta]
+    citations = [
+        {"type": "citations_delta", "citation": cited} for cited in block.get("citations", [])
+    ]
+    return text(""), [*citations, {"type": "text_delta", "text": block["text"]}]
+
+
+def message_stream(answer: dict) -> list[str]:
+    """The server-sent events in which the API streams a message."""
+    start = answer | {"content": [], "stop_reason": None}
+    events = [{"type": "message_start", "message": start}]
+    for index, block in enumerate(answer["content"]):
+        empty, deltas = block_deltas(block)
+        events.append({"type": "content_block_start", "index": index, "content_block": empty})
+        for delta in deltas:
+            events.append({"type": "content_block_delta", "index": index, "delta": delta})
+        events.append({"type": "content_block_stop", "index": index})
+    stop = {"stop_reason": answer["stop_reason"], "stop_sequence": None}
+    events.append({"type": "message_delta", "delta": stop, "usage": answer["usage"]})
+    events.append({"type": "message_stop"})
+    return [sse(event["type"], event) for event in events]
