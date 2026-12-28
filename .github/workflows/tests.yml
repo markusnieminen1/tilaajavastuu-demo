@@ -60,10 +60,21 @@ jobs:
       - if: needs.changes.outputs.full == 'true'
         run: npm run build
 
+  docker:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SITE_PASSWORD: only-for-this-test
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up -d --build --wait
+      - run: bash .github/scripts/check_lock.sh http://127.0.0.1:8080 "$SITE_PASSWORD"
+
   # The one check the branch rule requires. A light run gets another name, so it can't satisfy main.
   gate:
     name: ${{ (github.event_name == 'push' || github.base_ref == 'main') && 'main-gate' || 'branch-gate' }}
-    needs: [changes, backend, frontend]
+    needs: [changes, backend, frontend, docker]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -23,19 +23,33 @@ All companies and documents are made up. The demo is not legal advice.
 
 ## Quickstart
 
-You need [uv](https://docs.astral.sh/uv/), which also installs the right Python version, [Docker](https://www.docker.com/) for the database and [Node.js](https://nodejs.org/) for the UI.
-
 ```bash
 git clone https://github.com/markusnieminen1/tilaajavastuu-demo.git
 cd tilaajavastuu-demo
 ```
 
+With [Docker](https://www.docker.com/) alone, from the repo root:
+
+```bash
+cp backend/.example.env backend/.env    # first time only, then add your Anthropic API key
+cp .example.env .env                    # first time only, then choose a password for the site
+CODE_VERSION=$(git rev-parse --short HEAD) docker compose up -d --build --wait
+```
+
+The site is at http://127.0.0.1:8080. nginx is in front of everything: it asks for the user name `demo` and the password, serves the UI and passes `/api` on to the backend. Without a password it does not start. `CODE_VERSION` is saved with each run. The ports are open to this machine only. Don't open them before there is HTTPS: without it the password travels unencrypted.
+
+`SITE_PASSWORD` and `ANTHROPIC_API_KEY` can also be set in the shell, which overrides the files. A deployment will pass them from GitHub Secrets; it is not built, because the host is not chosen.
+
+### Development
+
+You need [uv](https://docs.astral.sh/uv/), which also installs the right Python version, [Docker](https://www.docker.com/) for the database and [Node.js](https://nodejs.org/) for the UI.
+
 Backend, at http://127.0.0.1:8000 (API docs at `/docs`):
 
 ```bash
+docker compose up -d --wait db # PostgreSQL
 cd backend
 cp .example.env .env           # first time only, then add your Anthropic API key
-docker compose up -d --wait    # PostgreSQL
 uv run alembic upgrade head    # create the tables
 uv run python -m app.main
 ```
@@ -62,7 +76,7 @@ GitHub Actions runs `.github/workflows/tests.yml`:
 | Push to `main` | tests | tests, lint, build |
 | Pull request into another branch | tests, if `backend/` changed | tests, if `frontend/` changed |
 
-A change under `.github/` runs both sides. The check to require on `main` is `main-gate`. CI has no PostgreSQL, so the database tests are skipped there.
+Pull requests into `main` and pushes to it also build the Docker images and check that the site is locked. A change under `.github/` runs both sides. The check to require on `main` is `main-gate`. CI has no PostgreSQL, so the database tests are skipped there.
 
 ## Structure
 
@@ -74,9 +88,10 @@ A change under `.github/` runs both sides. The check to require on `main` is `ma
 │   ├── examples/     # Made-up documents and the test cases
 │   ├── migrations/   # Database versions
 │   └── tests/        # Backend tests
-├── frontend/         # React UI
-├── CLAUDE.md         # Instructions for Claude Code
-└── PLAN.md           # Plan and open points
+├── frontend/          # React UI
+├── CLAUDE.md          # Instructions for Claude Code
+├── docker-compose.yml # Database, backend and UI
+└── PLAN.md            # Plan and open points
 ```
 
 Added when first needed: `data/` (law sources) and `infra/` (Terraform).

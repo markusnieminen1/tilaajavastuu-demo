@@ -19,5 +19,8 @@ def anthropic_api_key() -> str | None:
 
 @cache
 def code_version() -> str:
+    # The Docker image has no git.
+    if version := os.environ.get("CODE_VERSION"):
+        return version
     command = ["git", "-C", str(BACKEND_DIR), "rev-parse", "--short", "HEAD"]
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
