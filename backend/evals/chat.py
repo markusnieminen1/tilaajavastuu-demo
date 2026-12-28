@@ -5,6 +5,7 @@ Costs money. Code checks what it can of each answer, and a person judges the res
 
 import argparse
 import importlib.util
+import json
 import re
 import sys
 import time
@@ -185,6 +186,17 @@ def finished_result(client: httpx.Client, run_id: str) -> dict:
     return run["result"]
 
 
+def read_events(body: str) -> list[tuple[str, dict]]:
+    """The kind and data of each server-sent event."""
+    events = []
+    for block in body.split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in block.splitlines())
+        # A keep-alive ping has no event
+        if "event" in fields:
+            events.append((fields["event"], json.loads(fields["data"])))
+    return events
+
+
 def print_answer(answer: dict) -> None:
     for part in answer["parts"]:
         marks = "".join(f"[{number}]" for number in part["sources"])
@@ -203,9 +215,12 @@ def ask(client: httpx.Client, run_id: str, question: Question, chunks, result) -
         found = [f"no response: {error!r}"]
     else:
         if response.status_code == 200:
-            answer = response.json()
-            print_answer(answer)
-            found = failures(question, answer, chunks)
+            kind, data = read_events(response.text)[-1]
+            if kind == "answer":
+                print_answer(data)
+                found = failures(question, data, chunks)
+            else:
+                found = [f"{kind}: {data}"]
         else:
             found = [f"HTTP {response.status_code}: {response.text}"]
     if finished_result(client, run_id) != result:

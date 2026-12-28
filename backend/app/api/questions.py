@@ -1,12 +1,14 @@
 import logging
+from collections.abc import Iterable
 from threading import Lock
 from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel
 
-from app.agent.chat import answer_question
+from app.agent.chat import stream_answer
 from app.agent.chat_context import context_text
 from app.agent.usage import summarize_usage
 from app.api.dependencies import get_chat, get_law_search, get_store
@@ -53,20 +55,29 @@ def count_question(store, run_id: UUID, question: str) -> None:
         store.add(run_id, "question", {"question": question})
 
 
-@router.post("")
-def ask(
+def accepted_question(
     run_id: UUID,
     request: QuestionRequest,
     events=Depends(saved_events),
     store=Depends(get_store),
-    chat=Depends(get_chat),
-    law_search=Depends(get_law_search),
-) -> Answer:
-    finished = payloads(events, "finished")
-    if not finished:
+) -> str:
+    """A dependency, because a refusal can't have its own status once the stream has started."""
+    if not payloads(events, "finished"):
         raise HTTPException(status.HTTP_409_CONFLICT, NOT_FINISHED)
     question = valid_question(request.question)
     count_question(store, run_id, question)
+    return question
+
+
+@router.post("", response_class=EventSourceResponse)
+def ask(
+    run_id: UUID,
+    question: str = Depends(accepted_question),
+    events=Depends(saved_events),
+    store=Depends(get_store),
+    chat=Depends(get_chat),
+    law_search=Depends(get_law_search),
+) -> Iterable[ServerSentEvent]:
     calls = []
 
     def record(kind: str, payload: dict) -> None:
@@ -74,18 +85,20 @@ def ask(
         if kind == "model_call":
             calls.append(ModelCall.model_validate(payload))
 
-    context = context_text(finished[-1], payloads(events, "answer"))
+    context = context_text(payloads(events, "finished")[-1], payloads(events, "answer"))
     try:
-        answer = answer_question(chat, law_search, record, context, question)
-    # Whatever fails, the user gets no half answer.
+        for kind, data in stream_answer(chat, law_search, record, context, question):
+            if kind == "answer":
+                data.usage = summarize_usage(calls)
+                data = data.model_dump(mode="json", by_alias=True)
+                record("answer", data)
+            yield ServerSentEvent(event=kind, data=data)
+    # Whatever fails, the user is told to drop the half answer.
     except Exception as error:
         logging.getLogger("uvicorn.error").exception("question about run %s failed", run_id)
         record("error", {"error": type(error).__name__})
-        detail = NO_SEARCH if isinstance(error, SearchUnavailable) else NO_ANSWER
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail) from error
-    answer.usage = summarize_usage(calls)
-    record("answer", answer.model_dump(mode="json", by_alias=True))
-    return answer
+        message = NO_SEARCH if isinstance(error, SearchUnavailable) else NO_ANSWER
+        yield ServerSentEvent(event="failed", data={"message": message})
 
 
 @router.get("")

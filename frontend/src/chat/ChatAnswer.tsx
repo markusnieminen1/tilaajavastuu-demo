@@ -44,6 +44,15 @@ export function ChatAnswer({ answer: { question, parts, sources, usage } }: { an
   )
 }
 
+export function DraftAnswer({ question, text }: { question: string, text: string }) {
+  return (
+    <Box className={classes.answer} py="md">
+      <Title order={4} className={classes.text}>{question}</Title>
+      <Text className={classes.text} mt="xs">{text}</Text>
+    </Box>
+  )
+}
+
 function Source({ source: { number, source, section, title, url, quote } }: { source: AnswerSource }) {
   return (
     <Box className={classes.text} fz="sm">

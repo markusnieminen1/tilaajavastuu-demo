@@ -7,14 +7,23 @@ import anthropic
 import httpx
 import httpx2
 import pytest
+from anthropic.types import Message
 
-from app.agent.chat import MAX_SEARCHES, NO_MORE_SEARCHES, NOTHING_FOUND, REFUSED
+from app.agent.chat import (
+    MAX_SEARCHES,
+    NO_MORE_SEARCHES,
+    NOTHING_FOUND,
+    REFUSED,
+    stream_answer,
+)
 from app.api.dependencies import get_chat, get_law_search, get_store
 from app.api.questions import MAX_QUESTIONS, NO_ANSWER, NO_SEARCH
 from app.database import PostgresRunStore
 from app.documents.reading import read_text
+from app.documents.schemas import ModelCall
 from app.llm.chat import SYSTEM, ClaudeChat
 from app.main import app
+from evals.chat import read_events
 from conftest import example_files
 from fakes import (
     ACT,
@@ -25,6 +34,7 @@ from fakes import (
     chunk,
     citation,
     message,
+    message_stream,
     search_call,
     text,
     thinking,
@@ -62,6 +72,18 @@ def ask(client, run_id, question=QUESTION):
     return client.post(f"/api/v1/runs/{run_id}/questions", json={"question": question})
 
 
+def events_of(client, run_id, question=QUESTION):
+    response = ask(client, run_id, question)
+    assert response.status_code == 200
+    return read_events(response.text)
+
+
+def answer_to(client, run_id, question=QUESTION):
+    kind, answer = events_of(client, run_id, question)[-1]
+    assert kind == "answer"
+    return answer
+
+
 def kinds(store, run_id):
     return [event["kind"] for event in store.events(run_id)]
 
@@ -93,7 +115,7 @@ def test_a_cited_answer_has_exactly_the_shape_of_the_contract(chat_client, run_i
         ),
     ]
 
-    response = ask(chat_client, run_id)
+    body = answer_to(chat_client, run_id)
 
     source = {
         "source": ACT,
@@ -101,8 +123,6 @@ def test_a_cited_answer_has_exactly_the_shape_of_the_contract(chat_client, run_i
         "title": "Tilaajan selvitysvelvollisuus",
         "url": ACT_URL,
     }
-    assert response.status_code == 200
-    body = response.json()
     usage = body.pop("usage")
     assert (usage["total"]["calls"], len(usage["models"])) == (2, 1)
     assert body == {
@@ -119,8 +139,46 @@ def test_a_cited_answer_has_exactly_the_shape_of_the_contract(chat_client, run_i
     }
 
 
+def test_text_is_sent_before_the_whole_answer(chat_client, run_id, claude):
+    claude.answers = [
+        message(text("Haen laista."), search_call()),
+        message(text("Ote saa olla "), text("kolme kuukautta vanha.")),
+    ]
+
+    events = events_of(chat_client, run_id)
+
+    assert events[:-1] == [
+        ("text", {"text": "Haen laista."}),
+        ("search", {}),
+        ("text", {"text": "Ote saa olla "}),
+        ("text", {"text": "kolme kuukautta vanha."}),
+    ]
+    kind, answer = events[-1]
+    assert kind == "answer"
+    assert [part["text"] for part in answer["parts"]] == ["Ote saa olla ", "kolme kuukautta vanha."]
+
+
+def test_text_is_passed_on_while_the_model_is_still_writing():
+    was_read = threading.Event()
+
+    class SlowChat:
+        def reply(self, messages, may_search, on_text):
+            on_text("Ensin")
+            assert was_read.wait(timeout=5)
+            whole = Message.model_validate(message(text("Ensin")))
+            return whole, ModelCall(
+                output={}, model="slow", prompt_version="test", input_tokens=0, output_tokens=0
+            )
+
+    events = stream_answer(SlowChat(), None, lambda kind, payload: None, "", QUESTION)
+
+    assert next(events) == ("text", {"text": "Ensin"})
+    was_read.set()
+    assert [kind for kind, _ in events] == ["answer"]
+
+
 def test_an_uncited_answer_still_has_all_three_keys(chat_client, run_id):
-    answer = ask(chat_client, run_id).json()
+    answer = answer_to(chat_client, run_id)
 
     assert answer.pop("usage")["total"]["calls"] == 1
     assert answer == {
@@ -134,8 +192,8 @@ def test_answers_are_listed_oldest_first(chat_client, run_id):
     url = f"/api/v1/runs/{run_id}/questions"
     assert chat_client.get(url).json() == []
 
-    first = ask(chat_client, run_id, "Yksi?").json()
-    second = ask(chat_client, run_id, "Kaksi?").json()
+    first = answer_to(chat_client, run_id, "Yksi?")
+    second = answer_to(chat_client, run_id, "Kaksi?")
 
     assert chat_client.get(url).json() == [first, second]
 
@@ -210,7 +268,7 @@ def test_citations_point_into_the_results_of_all_searches(chat_client, run_id, c
         message(text("Toinen haku.", citation(2, "Lainkohta 3."))),
     ]
 
-    answer = ask(chat_client, run_id).json()
+    answer = answer_to(chat_client, run_id)
 
     assert [(s["number"], s["section"]) for s in answer["sources"]] == [(1, "9 §")]
 
@@ -222,7 +280,7 @@ def test_the_fourth_search_is_not_made(chat_client, run_id, claude, rag, store):
         message(text("Vastaus.")),
     ]
 
-    assert ask(chat_client, run_id).status_code == 200
+    answer_to(chat_client, run_id)
 
     assert kinds(store, run_id).count("search") == MAX_SEARCHES == 3
     assert len(rag.requests) == 2 * MAX_SEARCHES
@@ -252,7 +310,7 @@ def test_an_empty_search_says_so(chat_client, run_id, claude, rag):
     rag.semantic = rag.keyword = []
     claude.answers = [message(search_call()), message(text("Lähteet eivät kata tätä."))]
 
-    answer = ask(chat_client, run_id).json()
+    answer = answer_to(chat_client, run_id)
 
     assert tool_results(claude.requests[1])[0]["content"] == [
         {"type": "text", "text": NOTHING_FOUND}
@@ -264,7 +322,7 @@ def test_an_empty_search_says_so(chat_client, run_id, claude, rag):
 def test_a_search_without_words_is_not_sent(chat_client, run_id, claude, rag, inputs):
     claude.answers = [message(search_call(**inputs)), message(text("Ok."))]
 
-    assert ask(chat_client, run_id).status_code == 200
+    answer_to(chat_client, run_id)
     assert rag.requests == []
 
 
@@ -273,20 +331,20 @@ def test_keyword_search_is_enough(chat_client, run_id, claude, rag, store, down)
     rag.semantic = down
     claude.answers = [message(search_call()), message(text("Ok."))]
 
-    assert ask(chat_client, run_id).status_code == 200
+    answer_to(chat_client, run_id)
 
     assert len(tool_results(claude.requests[1])[0]["content"]) == 2
     assert saved(store, run_id, "search")[0]["failed"] == ["semantic"]
 
 
 @pytest.mark.parametrize("down", [503, httpx.ConnectError("refused"), httpx.ReadTimeout("slow")])
-def test_no_search_at_all_is_503(chat_client, run_id, claude, rag, store, down):
+def test_no_search_at_all_fails(chat_client, run_id, claude, rag, store, down):
     rag.semantic = rag.keyword = down
     claude.answers = [message(search_call()), message(text("Muistista."))]
 
-    response = ask(chat_client, run_id)
+    events = events_of(chat_client, run_id)
 
-    assert (response.status_code, response.json()) == (503, {"detail": NO_SEARCH})
+    assert events == [("search", {}), ("failed", {"message": NO_SEARCH})]
     assert len(claude.requests) == 1
     assert saved(store, run_id, "error") == [{"error": "SearchUnavailable"}]
     assert saved(store, run_id, "answer") == []
@@ -302,12 +360,12 @@ def test_no_search_at_all_is_503(chat_client, run_id, claude, rag, store, down):
         message(thinking()),
     ],
 )
-def test_a_model_without_a_whole_answer_is_503(chat_client, run_id, claude, store, answer):
+def test_a_model_without_a_whole_answer_fails(chat_client, run_id, claude, store, answer):
     claude.answers = [answer]
 
-    response = ask(chat_client, run_id)
+    events = events_of(chat_client, run_id)
 
-    assert (response.status_code, response.json()) == (503, {"detail": NO_ANSWER})
+    assert events[-1] == ("failed", {"message": NO_ANSWER})
     assert saved(store, run_id, "answer") == []
     assert kinds(store, run_id)[-1] == "error"
 
@@ -315,9 +373,8 @@ def test_a_model_without_a_whole_answer_is_503(chat_client, run_id, claude, stor
 def test_a_refusal_is_answered_without_the_words_of_the_model(chat_client, run_id, claude):
     claude.answers = [message(text("Osittainen"), stop_reason="refusal")]
 
-    response = ask(chat_client, run_id)
+    body = answer_to(chat_client, run_id)
 
-    body = response.json()
     assert body.pop("usage")["total"]["calls"] >= 1
     assert body == {
         "question": QUESTION,
@@ -330,7 +387,7 @@ def test_the_trace_holds_the_question_searches_answer_and_cost(chat_client, run_
     claude.answers = [message(thinking("secret"), search_call()), message(text("Ok."))]
     before = len(kinds(store, run_id))
 
-    answer = ask(chat_client, run_id).json()
+    answer = answer_to(chat_client, run_id)
 
     assert kinds(store, run_id)[before:] == [
         "question", "model_call", "search", "model_call", "answer"
@@ -369,7 +426,7 @@ def test_injected_text_stays_data(chat_client, run_id, claude, rag, store):
     rag.semantic = rag.keyword = [chunk(1, content=INJECTION)]
     claude.answers = [message(search_call()), message(text("Ok."))]
 
-    assert ask(chat_client, run_id).status_code == 200
+    answer_to(chat_client, run_id)
 
     first, second = claude.requests
     context = context_of(first)
@@ -384,7 +441,7 @@ def test_injected_text_stays_data(chat_client, run_id, claude, rag, store):
 
 @pytest.mark.parametrize("question", ["a", "a" * 500, f"  {'a' * 500}  "])
 def test_question_length_within_the_limits(chat_client, run_id, question):
-    assert ask(chat_client, run_id, question).json()["question"] == question.strip()
+    assert answer_to(chat_client, run_id, question)["question"] == question.strip()
 
 
 @pytest.mark.parametrize(
@@ -443,12 +500,13 @@ def test_the_twenty_first_question_is_429(chat_client, run_id, claude):
     assert len(claude.requests) == 20
 
 
-def test_failed_questions_count_too(chat_client, run_id, claude):
+def test_failed_questions_count_too(chat_client, run_id, claude, store):
     claude.answers = [API_DOWN]
 
     statuses = [ask(chat_client, run_id).status_code for _ in range(MAX_QUESTIONS + 1)]
 
-    assert statuses == [503] * 20 + [429]
+    assert statuses == [200] * 20 + [429]
+    assert kinds(store, run_id).count("error") == 20
 
 
 def test_parallel_questions_cannot_pass_the_limit(chat_client, run_id, store, monkeypatch):
@@ -483,17 +541,40 @@ def test_the_sdk_sends_the_turn_back_as_it_came(chat_client, run_id):
 
     def handle(request):
         sent.append(json.loads(request.content))
-        return httpx2.Response(200, json=answers.pop(0))
+        return httpx2.Response(
+            200,
+            headers={"Content-Type": "text/event-stream"},
+            text="".join(message_stream(answers.pop(0))),
+        )
 
     http_client = httpx2.Client(transport=httpx2.MockTransport(handle))
     sdk = anthropic.Anthropic(api_key="test", http_client=http_client)
     app.dependency_overrides[get_chat] = lambda: ClaudeChat(sdk)
 
-    answer = ask(chat_client, run_id).json()
+    answer = answer_to(chat_client, run_id)
 
     assert sent[1]["messages"][1] == {"role": "assistant", "content": turn}
     assert sent[1]["output_config"] == {"effort": "medium"}
     assert [source["quote"] for source in answer["sources"]] == ["Lainkohta 1."]
+
+
+def test_a_stream_that_breaks_off_fails(chat_client, run_id, store):
+    """The real SDK, and a connection that ends in the middle of the answer."""
+    events = message_stream(message(text("Puolikas vasta")))
+    broken = "".join(events[: events.index(next(e for e in events if "message_delta" in e))])
+
+    def handle(request):
+        return httpx2.Response(200, headers={"Content-Type": "text/event-stream"}, text=broken)
+
+    http_client = httpx2.Client(transport=httpx2.MockTransport(handle))
+    sdk = anthropic.Anthropic(api_key="test", http_client=http_client)
+    app.dependency_overrides[get_chat] = lambda: ClaudeChat(sdk)
+
+    assert events_of(chat_client, run_id) == [
+        ("text", {"text": "Puolikas vasta"}),
+        ("failed", {"message": NO_ANSWER}),
+    ]
+    assert saved(store, run_id, "answer") == []
 
 
 def test_questions_are_saved_in_postgresql(chat_client, engine):
@@ -503,7 +584,7 @@ def test_questions_are_saved_in_postgresql(chat_client, engine):
     result = {"verdict": "passed", "requirements": [], "extractedValues": [], "warnings": []}
     store.add(run_id, "finished", result)
 
-    answer = ask(chat_client, run_id, 'Ääkköset ja "lainaus"?').json()
+    answer = answer_to(chat_client, run_id, 'Ääkköset ja "lainaus"?')
 
     assert chat_client.get(f"/api/v1/runs/{run_id}/questions").json() == [answer]
     store.engine.dispose()
@@ -515,4 +596,4 @@ def test_a_run_saved_by_an_earlier_version_can_be_asked_about(chat_client, store
     run = store.create("old")
     store.add(run, "finished", old_result)
 
-    assert ask(chat_client, run).status_code == 200
+    answer_to(chat_client, run)
