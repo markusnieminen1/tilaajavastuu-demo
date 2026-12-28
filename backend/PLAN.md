@@ -1,6 +1,6 @@
 # Backend plan
 
-How a check runs, what it saves and the order it is built in. The [root plan](../PLAN.md) has the goal and test cases, and the [README](README.md) has the module boundaries and the RAG API. [DOCUMENTS.md](DOCUMENTS.md) lists what each verdict needs and is the more detailed source for the rules.
+How a check runs, what it saves and the order it is built in. The [root plan](../PLAN.md) has the goal and test cases, the [README](README.md) has the module boundaries and the APIs, and [rag](../rag/README.md) has the law search. [DOCUMENTS.md](DOCUMENTS.md) lists what each verdict needs and is the more detailed source for the rules.
 
 **The model reads, code decides.** A model extracts values and words answers. Python rules set every status and the verdict.
 
@@ -92,7 +92,7 @@ Each step is small, works on its own and comes with its tests.
 8. Vision model for scanned PDFs
 9. Human decisions
 
-**Progress:** steps 1 to 5 are done on the backend. Model quality is measured with `evals/`. CI (GitHub Actions) was planned for step 3 and is set up already.
+**Progress:** steps 1 to 7 are done on the backend. Model quality is measured with `evals/`. CI (GitHub Actions) was planned for step 3 and is set up already.
 
 If time runs out, drop from the end.
 
@@ -106,7 +106,7 @@ If time runs out, drop from the end.
 ## Open points
 
 - [x] Storage for runs and traces. Suggestion: PostgreSQL, since the law search needs it anyway. **Done:** PostgreSQL.
-- [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Opus 5.6. Vision and embeddings are open.
+- [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Opus 5.6. **Questions:** Claude Sonnet 5.6. **Embeddings:** see [rag](../rag/README.md). Vision is open.
 - [x] The three months need a date to count from, and the UI doesn't ask for one. Suggestion: use the day of the check. **Decided:** the day of the check.
 - [x] The 4 § limits. **Decided:** not asked. Uploaded documents are assumed to concern a contract the law covers.
 - [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder. In the first eval all 73 values were right, the least sure at 0.93, so these clean examples cannot tell where the limit should be.

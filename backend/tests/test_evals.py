@@ -152,7 +152,7 @@ def run_main(monkeypatch, capsys):
     """Runs the eval of one case without a key or a model, and returns what it printed."""
 
     def run_with(reader, verifier, case="kaikki_kunnossa"):
-        monkeypatch.setattr(run, "load_dotenv", lambda path: None)
+        monkeypatch.setattr(run, "load_env", lambda: None)
         monkeypatch.setattr(run.anthropic, "Anthropic", lambda api_key: None)
         monkeypatch.setattr(run, "ClaudeReader", lambda client: reader)
         monkeypatch.setattr(run, "ClaudeVerifier", lambda client: verifier)

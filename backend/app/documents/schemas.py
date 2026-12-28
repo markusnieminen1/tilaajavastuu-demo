@@ -197,3 +197,24 @@ class RunResult(ApiModel):
     extracted_values: list[ExtractedValue]
     warnings: list[str]
     usage: UsageSummary | None = None
+
+
+class AnswerPart(ApiModel):
+    text: str
+    # Numbers of the sources this part cites
+    sources: list[int]
+
+
+class AnswerSource(ApiModel):
+    number: int
+    source: str
+    section: str | None
+    title: str | None
+    url: str | None
+    quote: str
+
+
+class Answer(ApiModel):
+    question: str
+    parts: list[AnswerPart]
+    sources: list[AnswerSource]
