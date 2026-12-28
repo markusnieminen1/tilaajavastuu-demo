@@ -1,5 +1,4 @@
 import logging
-from functools import partial
 from threading import Lock
 from typing import Any
 from uuid import UUID
@@ -9,9 +8,10 @@ from pydantic import BaseModel
 
 from app.agent.chat import answer_question
 from app.agent.chat_context import context_text
+from app.agent.usage import summarize_usage
 from app.api.dependencies import get_chat, get_law_search, get_store
 from app.api.runs import saved_events
-from app.documents.schemas import Answer
+from app.documents.schemas import Answer, ModelCall
 from app.law_search import SearchUnavailable
 
 router = APIRouter(prefix="/runs/{run_id}/questions")
@@ -67,7 +67,13 @@ def ask(
         raise HTTPException(status.HTTP_409_CONFLICT, NOT_FINISHED)
     question = valid_question(request.question)
     count_question(store, run_id, question)
-    record = partial(store.add, run_id)
+    calls = []
+
+    def record(kind: str, payload: dict) -> None:
+        store.add(run_id, kind, payload)
+        if kind == "model_call":
+            calls.append(ModelCall.model_validate(payload))
+
     context = context_text(finished[-1], payloads(events, "answer"))
     try:
         answer = answer_question(chat, law_search, record, context, question)
@@ -77,7 +83,8 @@ def ask(
         record("error", {"error": type(error).__name__})
         detail = NO_SEARCH if isinstance(error, SearchUnavailable) else NO_ANSWER
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail) from error
-    record("answer", answer.model_dump(mode="json"))
+    answer.usage = summarize_usage(calls)
+    record("answer", answer.model_dump(mode="json", by_alias=True))
     return answer
 
 

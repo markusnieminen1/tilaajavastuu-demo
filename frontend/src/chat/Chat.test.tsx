@@ -251,3 +251,11 @@ test('500 characters can be sent and 501 cannot', async () => {
   await user.click(askButton())
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+test('an answer shows its own model, tokens and cost', async () => {
+  const used = { calls: 2, inputTokens: 1200, outputTokens: 80, costUsd: 0.0032 }
+
+  await showAnswer({ usage: { models: [{ model: 'claude-sonnet-5-6', ...used }], total: used } })
+
+  expect(screen.getByText(/claude-sonnet-5-6: 2 kutsua/)).toBeTruthy()
+})

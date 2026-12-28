@@ -3,15 +3,30 @@
 import json
 
 EARLIER_QUESTIONS = 3
+# The words the page shows, so that an answer does not quote the internal ones
+STATUSES = {
+    "passed": "Kunnossa",
+    "failed": "Ei kunnossa",
+    "unclear": "Tarkista käsin",
+    "not_checked": "Ei tarkistettu",
+}
+VERDICTS = STATUSES | {"incomplete": "Puutteita", "not_checked": "Mitään ei tarkistettu"}
+
+
+def in_words(requirement: dict) -> dict:
+    told = {key: requirement.get(key) for key in ("name", "status", "reason", "section", "checks")}
+    told["status"] = STATUSES.get(told["status"], told["status"])
+    told["checks"] = [
+        check | {"status": STATUSES.get(check["status"], check["status"])}
+        for check in told["checks"] or []
+    ]
+    return told
 
 
 def context_text(result: dict, earlier: list[dict]) -> str:
     data = {
-        "verdict": result["verdict"],
-        "requirements": [
-            {key: requirement.get(key) for key in ("name", "status", "reason", "section", "checks")}
-            for requirement in result["requirements"]
-        ],
+        "verdict": VERDICTS.get(result["verdict"], result["verdict"]),
+        "requirements": [in_words(requirement) for requirement in result["requirements"]],
         "extractedValues": [
             {key: value[key] for key in ("requirement", "field", "value")}
             for value in result["extractedValues"]

@@ -102,7 +102,10 @@ def test_a_cited_answer_has_exactly_the_shape_of_the_contract(chat_client, run_i
         "url": ACT_URL,
     }
     assert response.status_code == 200
-    assert response.json() == {
+    body = response.json()
+    usage = body.pop("usage")
+    assert (usage["total"]["calls"], len(usage["models"])) == (2, 1)
+    assert body == {
         "question": QUESTION,
         "parts": [
             {"text": "Ote saa olla ", "sources": []},
@@ -119,6 +122,7 @@ def test_a_cited_answer_has_exactly_the_shape_of_the_contract(chat_client, run_i
 def test_an_uncited_answer_still_has_all_three_keys(chat_client, run_id):
     answer = ask(chat_client, run_id).json()
 
+    assert answer.pop("usage")["total"]["calls"] == 1
     assert answer == {
         "question": QUESTION,
         "parts": [{"text": "Vastaus.", "sources": []}],
@@ -159,9 +163,12 @@ def test_the_model_is_told_the_result_but_not_the_documents(chat_client, run_id,
     context = context_of(claude.requests[0])
     data = data_of(context)
     result = saved(store, run_id, "finished")[0]
-    assert data["verdict"] == "passed"
+    assert data["verdict"] == "Kunnossa"
+    assert {r["status"] for r in data["requirements"]} == {"Kunnossa"}
     assert [r["name"] for r in data["requirements"]] == [r["name"] for r in result["requirements"]]
-    assert data["requirements"][0]["checks"] == result["requirements"][0]["checks"]
+    assert data["requirements"][0]["checks"] == [
+        check | {"status": "Kunnossa"} for check in result["requirements"][0]["checks"]
+    ]
     assert data.keys() == {
         "verdict", "requirements", "extractedValues", "warnings", "earlierQuestions"
     }  # fmt: skip
@@ -310,7 +317,9 @@ def test_a_refusal_is_answered_without_the_words_of_the_model(chat_client, run_i
 
     response = ask(chat_client, run_id)
 
-    assert response.json() == {
+    body = response.json()
+    assert body.pop("usage")["total"]["calls"] >= 1
+    assert body == {
         "question": QUESTION,
         "parts": [{"text": REFUSED, "sources": []}],
         "sources": [],

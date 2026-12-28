@@ -1,10 +1,11 @@
 import { useId } from 'react'
 import { Anchor, Box, List, Text, Title } from '@mantine/core'
+import { ModelUsage } from '../check/ModelUsage'
 import marks from '../marks.module.css'
 import type { Answer, AnswerSource } from './askQuestion'
 import classes from './Chat.module.css'
 
-export function ChatAnswer({ answer: { question, parts, sources } }: { answer: Answer }) {
+export function ChatAnswer({ answer: { question, parts, sources, usage } }: { answer: Answer }) {
   const id = useId()
   const sourceId = (number: number) => `${id}-${number}`
 
@@ -38,6 +39,7 @@ export function ChatAnswer({ answer: { question, parts, sources } }: { answer: A
             Vastauksessa ei viitata lähteeseen. Älä luota vastaukseen tarkistamatta.
           </Text>
         )}
+      {usage && <ModelUsage usage={usage} />}
     </Box>
   )
 }

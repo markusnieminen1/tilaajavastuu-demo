@@ -1,3 +1,4 @@
+import type { Usage } from '../check/checkResult'
 import { CONNECTION_LOST } from '../check/runCheck'
 
 export const NO_ANSWER = 'Vastausta ei saatu. Yritä uudelleen.'
@@ -20,6 +21,7 @@ export type Answer = {
   question: string
   parts: AnswerPart[]
   sources: AnswerSource[]
+  usage?: Usage | null
 }
 
 export async function askQuestion(runId: string, question: string): Promise<Answer> {

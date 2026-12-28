@@ -218,3 +218,5 @@ class Answer(ApiModel):
     question: str
     parts: list[AnswerPart]
     sources: list[AnswerSource]
+    # None for answers saved by an earlier version
+    usage: UsageSummary | None = None
