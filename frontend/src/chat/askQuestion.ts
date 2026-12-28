@@ -1,3 +1,4 @@
+import { readEvents } from './readEvents'
 import type { Usage } from '../check/checkResult'
 import { CONNECTION_LOST } from '../check/runCheck'
 
@@ -24,7 +25,11 @@ export type Answer = {
   usage?: Usage | null
 }
 
-export async function askQuestion(runId: string, question: string): Promise<Answer> {
+export async function askQuestion(
+  runId: string,
+  question: string,
+  onDraft: (draft: string) => void,
+): Promise<Answer> {
   const response = await fetch(`/api/v1/runs/${runId}/questions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -32,9 +37,21 @@ export async function askQuestion(runId: string, question: string): Promise<Answ
   }).catch(() => {
     throw new Error(CONNECTION_LOST)
   })
+  if (response.ok) return readAnswer(response, onDraft)
+
   // A proxy error has no JSON body
   const body = await response.json().catch(() => null)
-
-  if (response.ok && body) return body
   throw new Error(typeof body?.detail === 'string' ? body.detail : NO_ANSWER)
+}
+
+async function readAnswer(response: Response, onDraft: (draft: string) => void): Promise<Answer> {
+  let draft = ''
+  for await (const { type, data } of readEvents(response.body!)) {
+    if (type === 'answer') return data
+    if (type === 'failed') throw new Error(data.message)
+    // What the model wrote before a search is not part of the answer
+    draft = type === 'text' ? draft + data.text : ''
+    onDraft(draft)
+  }
+  throw new Error(NO_ANSWER)
 }

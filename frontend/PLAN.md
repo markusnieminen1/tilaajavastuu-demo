@@ -75,6 +75,7 @@ The check button creates one run in the backend. The view follows its events and
 A question field under a finished result, for questions about the result or the law.
 
 - The answers stay on the page above the field, oldest first, each under its question. They are gone when the user leaves the view.
+- The text appears as the model writes it. The whole answer with its marks and sources then replaces it, and after an error the half answer is removed.
 - An answer has numbered marks that lead to its source list: section, title, quoted text and a link.
 - An answer that cites nothing says so, with a bar.
 - A line says that AI writes the answers and that they should be checked in the source.

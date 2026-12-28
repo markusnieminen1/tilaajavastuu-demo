@@ -3,7 +3,7 @@ import { Box, Button, Text, Textarea, Title } from '@mantine/core'
 import marks from '../marks.module.css'
 import { askQuestion, type Answer } from './askQuestion'
 import classes from './Chat.module.css'
-import { ChatAnswer } from './ChatAnswer'
+import { ChatAnswer, DraftAnswer } from './ChatAnswer'
 
 const MAX_QUESTION_LENGTH = 500
 
@@ -15,6 +15,7 @@ export function Chat({ run }: ChatProps) {
   const field = useRef<HTMLTextAreaElement>(null)
   const [question, setQuestion] = useState('')
   const [answers, setAnswers] = useState<Answer[]>([])
+  const [draft, setDraft] = useState('')
   const [isAsking, setIsAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const trimmed = question.trim()
@@ -32,12 +33,13 @@ export function Chat({ run }: ChatProps) {
     setIsAsking(true)
     setError(null)
     try {
-      const answer = await askQuestion(await run, trimmed)
+      const answer = await askQuestion(await run, trimmed, setDraft)
       setAnswers((earlier) => [...earlier, answer])
       setQuestion('')
     } catch (failure) {
       setError((failure as Error).message)
     }
+    setDraft('')
     setIsAsking(false)
   }
 
@@ -48,6 +50,8 @@ export function Chat({ run }: ChatProps) {
       <Box aria-live="polite">
         {answers.map((answer, index) => <ChatAnswer key={index} answer={answer} />)}
       </Box>
+      {/* Outside the live region, or a screen reader would read every piece */}
+      {draft && <DraftAnswer question={trimmed} text={draft} />}
       <form onSubmit={ask}>
         <Textarea
           ref={field}

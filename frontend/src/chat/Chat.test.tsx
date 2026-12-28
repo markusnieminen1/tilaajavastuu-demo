@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { fakeBackend } from '../check/testBackend'
@@ -27,6 +27,31 @@ function renderChat(run = Promise.resolve('run-1')) {
   render(<Chat run={run} />, { wrapper: MantineProvider })
 }
 
+function event(type: string, data: unknown) {
+  return `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`
+}
+
+function fakeAnswer(body: Answer) {
+  const fetch = fakeBackend()
+  fetch.mockImplementation(async () => new Response(event('answer', body)))
+  return fetch
+}
+
+// The test decides when each piece of the answer arrives
+async function askWithStream() {
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+  const writer = writable.getWriter()
+  vi.stubGlobal('fetch', async () => new Response(readable))
+  renderChat()
+  await ask()
+  return {
+    send: (text: string) => act(() => writer.write(new TextEncoder().encode(text))),
+    sendBytes: (bytes: Uint8Array) => act(() => writer.write(bytes)),
+    close: () => act(() => writer.close()),
+    abort: () => act(() => writer.abort()),
+  }
+}
+
 function field() {
   return screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Kysymys' })
 }
@@ -45,7 +70,7 @@ async function ask(question = answer.question) {
 }
 
 async function showAnswer(changes: Partial<Answer> = {}) {
-  fakeBackend(200, { ...answer, ...changes })
+  fakeAnswer({ ...answer, ...changes })
   renderChat()
   await ask()
   await screen.findByRole('heading', { level: 4 })
@@ -59,7 +84,7 @@ function sentQuestions(fetch: ReturnType<typeof fakeBackend>) {
 }
 
 test('the trimmed question is sent to the run and the field is cleared after the answer', async () => {
-  const fetch = fakeBackend(200, answer)
+  const fetch = fakeAnswer(answer)
   renderChat()
   await ask('  Kuinka vanha?\n')
 
@@ -71,7 +96,7 @@ test('the trimmed question is sent to the run and the field is cleared after the
 })
 
 test('enter sends the question, and shift and enter makes a new line', async () => {
-  const fetch = fakeBackend(200, answer)
+  const fetch = fakeAnswer(answer)
   renderChat()
 
   await user.type(field(), 'a{Shift>}{Enter}{/Shift}b')
@@ -83,7 +108,7 @@ test('enter sends the question, and shift and enter makes a new line', async () 
 })
 
 test('enter that confirms a composed character does not send the question', () => {
-  const fetch = fakeBackend(200, answer)
+  const fetch = fakeAnswer(answer)
   renderChat()
   write('kesken')
 
@@ -108,6 +133,71 @@ test('while waiting, the page says so and the question cannot be sent again', as
   expect(field().readOnly).toBe(true)
   await user.type(field(), '{Enter}')
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+test('the text appears as it is written and the whole answer replaces it', async () => {
+  const { send } = await askWithStream()
+
+  await send(event('text', { text: 'Enintään ' }))
+  await screen.findByText('Enintään')
+  screen.getByRole('heading', { name: answer.question })
+  expect(screen.getByRole('status').textContent).toBe('Haetaan vastausta…')
+  expect(screen.queryByText(/ei viitata lähteeseen/)).toBeNull()
+
+  await send(event('text', { text: 'kolme' }))
+  const draft = await screen.findByText('Enintään kolme')
+  expect(draft.closest('[aria-live]')).toBeNull()
+
+  await send(event('answer', answer))
+  await screen.findAllByRole('listitem')
+  expect(screen.queryByText('Enintään kolme')).toBeNull()
+  expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(1)
+})
+
+test('text written before a search is dropped', async () => {
+  const { send } = await askWithStream()
+
+  await send(event('text', { text: 'Haen laista.' }))
+  await screen.findByText('Haen laista.')
+  await send(event('search', {}) + event('text', { text: 'Enintään' }))
+
+  await screen.findByText('Enintään')
+  expect(screen.queryByText(/Haen laista/)).toBeNull()
+})
+
+test('events that arrive in pieces and pings between them are read right', async () => {
+  const { sendBytes } = await askWithStream()
+  const bytes = new TextEncoder().encode(`: ping\n\n${event('text', { text: 'Enintään ää' })}`)
+
+  for (const byte of bytes) await sendBytes(new Uint8Array([byte]))
+
+  await screen.findByText('Enintään ää')
+})
+
+test('a failure drops the half answer and keeps the question', async () => {
+  const { send } = await askWithStream()
+  await send(event('text', { text: 'Puolikas' }))
+  await screen.findByText('Puolikas')
+
+  await send(event('failed', { message: 'Lakihaku ei ole käytettävissä.' }))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Lakihaku ei ole käytettävissä.')
+  expect(screen.queryByText('Puolikas')).toBeNull()
+  expect(field().value).toBe(answer.question)
+})
+
+test.each([
+  ['close', NO_ANSWER],
+  ['abort', 'Yhteys palvelimeen katkesi.'],
+] as const)('a stream that ends early with %s drops the half answer', async (end, message) => {
+  const stream = await askWithStream()
+  await stream.send(event('text', { text: 'Puolikas' }))
+  await screen.findByText('Puolikas')
+
+  await stream[end]()
+
+  expect((await screen.findByRole('alert')).textContent).toBe(message)
+  expect(screen.queryByText('Puolikas')).toBeNull()
 })
 
 test('an answer shows its marks and what each source says', async () => {
@@ -143,7 +233,7 @@ test('a source without a section, title or link still shows its name', async () 
 
 test('earlier answers stay visible, oldest first, and marks lead to their own sources', async () => {
   await showAnswer({ question: 'Ensimmäinen' })
-  fakeBackend(200, { ...answer, question: 'Toinen' })
+  fakeAnswer({ ...answer, question: 'Toinen' })
   await ask()
   await screen.findByRole('heading', { name: 'Toinen' })
 
@@ -220,14 +310,14 @@ test('a lost connection shows a message, which a new try clears', async () => {
   await ask()
   expect((await screen.findByRole('alert')).textContent).toBe('Yhteys palvelimeen katkesi.')
 
-  fakeBackend(200, answer)
+  fakeAnswer(answer)
   await user.click(askButton())
   await screen.findByRole('heading', { level: 4 })
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
 test('an empty question cannot be sent', async () => {
-  const fetch = fakeBackend(200, answer)
+  const fetch = fakeAnswer(answer)
   renderChat()
   expect(askButton().disabled).toBe(true)
 
@@ -237,7 +327,7 @@ test('an empty question cannot be sent', async () => {
 })
 
 test('500 characters can be sent and 501 cannot', async () => {
-  const fetch = fakeBackend(200, answer)
+  const fetch = fakeAnswer(answer)
   renderChat()
 
   write('ä'.repeat(501))
