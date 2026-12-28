@@ -2,6 +2,7 @@ from io import BytesIO
 
 import pytest
 from pypdf import PdfReader, PdfWriter
+from reportlab.pdfgen.canvas import Canvas
 
 from app.documents.reading import UnreadablePdf, count_pages, pages_without_text, read_text
 from conftest import make_pdf
@@ -24,17 +25,22 @@ def test_page_without_text_reads_as_empty():
 
 
 def mixed_pdf():
-    writer = PdfWriter(clone_from=PdfReader(BytesIO(make_pdf("teksti"))))
-    writer.add_blank_page()
+    """A page of text, then a drawing without text, like a scan, then an empty page."""
     buffer = BytesIO()
-    writer.write(buffer)
+    canvas = Canvas(buffer, invariant=1)
+    canvas.drawString(72, 700, "teksti")
+    canvas.showPage()
+    canvas.rect(72, 72, 100, 100, fill=1)
+    canvas.showPage()
+    canvas.showPage()
+    canvas.save()
     return buffer.getvalue()
 
 
 @pytest.mark.parametrize(
     ("content", "pages"),
-    [(make_pdf("teksti", pages=2), []), (mixed_pdf(), [2]), (make_pdf(), [1])],
-    ids=["all text", "one blank", "no text"],
+    [(make_pdf("teksti", pages=2), []), (mixed_pdf(), [2]), (make_pdf(), [])],
+    ids=["all text", "one drawn without text", "empty page"],
 )
 def test_names_the_pages_without_text(content, pages):
     assert pages_without_text(content) == pages
