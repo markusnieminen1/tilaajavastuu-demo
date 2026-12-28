@@ -498,3 +498,12 @@ def test_questions_are_saved_in_postgresql(chat_client, engine):
 
     assert chat_client.get(f"/api/v1/runs/{run_id}/questions").json() == [answer]
     store.engine.dispose()
+
+
+def test_a_run_saved_by_an_earlier_version_can_be_asked_about(chat_client, store):
+    old_requirement = {"name": "Verovelka", "status": "passed", "reason": "", "section": ""}
+    old_result = {"verdict": "passed", "requirements": [old_requirement], "extractedValues": []}
+    run = store.create("old")
+    store.add(run, "finished", old_result)
+
+    assert ask(chat_client, run).status_code == 200

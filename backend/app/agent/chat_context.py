@@ -9,14 +9,15 @@ def context_text(result: dict, earlier: list[dict]) -> str:
     data = {
         "verdict": result["verdict"],
         "requirements": [
-            {key: requirement[key] for key in ("name", "status", "reason", "section", "checks")}
+            {key: requirement.get(key) for key in ("name", "status", "reason", "section", "checks")}
             for requirement in result["requirements"]
         ],
         "extractedValues": [
             {key: value[key] for key in ("requirement", "field", "value")}
             for value in result["extractedValues"]
         ],
-        "warnings": result["warnings"],
+        # Runs saved by an earlier version have no warnings and no checks
+        "warnings": result.get("warnings", []),
         "earlierQuestions": [
             {
                 "question": answer["question"],
