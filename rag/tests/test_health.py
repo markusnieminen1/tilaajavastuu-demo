@@ -17,7 +17,7 @@ def test_database_down():
     app.dependency_overrides = {get_repo: lambda: ChunkRepo(nowhere)}
 
     try:
-        assert TestClient(app).get("/api/v1/health").status_code == 503
+        assert TestClient(app, client=("127.0.0.1", 50000)).get("/api/v1/health").status_code == 503
     finally:
         app.dependency_overrides = {}
 
@@ -26,6 +26,6 @@ def test_tables_missing_is_not_healthy(database):
     app.dependency_overrides = {get_repo: lambda: ChunkRepo(database)}
 
     try:
-        assert TestClient(app).get("/api/v1/health").status_code == 503
+        assert TestClient(app, client=("127.0.0.1", 50000)).get("/api/v1/health").status_code == 503
     finally:
         app.dependency_overrides = {}

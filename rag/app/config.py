@@ -24,6 +24,10 @@ def embedding_model() -> str:
     return os.environ.get("EMBEDDING_MODEL") or DEFAULT_EMBEDDING_MODEL
 
 
+def api_token() -> str | None:
+    return os.environ.get("RAG_API_TOKEN", "").strip() or None
+
+
 def featherless_api_key() -> str | None:
     # A stray newline would make the header invalid, and the error would log the key.
     return os.environ.get("FEATHERLESS_API_KEY", "").strip() or None

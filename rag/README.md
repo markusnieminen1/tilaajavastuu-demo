@@ -30,6 +30,7 @@ The tests call no model and need no key. They create and drop their own database
 |---|---|---|
 | `RAG_DATABASE_URL`, `DATABASE_URL` | Database, the first one set wins | the local one of `local/docker-compose.yml` |
 | `FEATHERLESS_API_KEY` | Key of the embedding provider | none |
+| `RAG_API_TOKEN` | Bearer token of the API, see [API](#api) | none: only the same machine gets in |
 | `EMBEDDING_MODEL` | Embedding model | `Qwen/Qwen3-Embedding-4B` |
 | `RAG_URL` | Where the loader and the eval reach the service | `http://127.0.0.1:8001` |
 
@@ -55,7 +56,9 @@ Under `/api/v1`. The request schemas are [below](#request-schemas).
 - Semantic search only sees chunks embedded with the current `EMBEDDING_MODEL`. After changing it, load the sources again.
 - The search is exact, without a vector index: there are a few hundred chunks at most, and without an index the model can have any number of dimensions.
 
-The API has no authentication. Compose publishes it on `127.0.0.1` only, and the web server does not forward to it.
+Every route, the API docs included, needs `Authorization: Bearer <RAG_API_TOKEN>`, and answers `401` without it. Requests from the service's own machine need none: the loader and the health check run inside its container. A request from outside the container is not from the same machine, even on the same server. The backend sends the token from the same `.env`. Without a token set, only the same machine gets in.
+
+The web server of [deploy/](../deploy/README.md) forwards `/rag/` here, and the local one does not.
 
 ### Request schemas
 

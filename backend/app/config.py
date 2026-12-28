@@ -23,6 +23,11 @@ def rag_url() -> str:
     return os.environ.get("RAG_URL", "http://127.0.0.1:8001")
 
 
+def rag_headers() -> dict[str, str]:
+    token = os.environ.get("RAG_API_TOKEN", "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def database_url() -> str:
     return os.environ.get("DATABASE_URL", LOCAL_DATABASE_URL)
 

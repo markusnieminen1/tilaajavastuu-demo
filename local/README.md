@@ -10,7 +10,7 @@ Builds the images from the source and runs the whole app with [Docker](https://w
    cp .example.env .env
    ```
 
-   `ANTHROPIC_API_KEY` reads documents and answers questions, `FEATHERLESS_API_KEY` is for the law search ([Featherless](https://featherless.ai/) embeddings) and `SITE_PASSWORD` locks the site. The first two cost money when used.
+   `ANTHROPIC_API_KEY` reads documents and answers questions, `FEATHERLESS_API_KEY` is for the law search ([Featherless](https://featherless.ai/) embeddings) and `SITE_PASSWORD` locks the site. `RAG_API_TOKEN` lets the backend search the law: any long random value, such as from `openssl rand -hex 32`. The first two cost money when used.
 
 2. Build and start:
 

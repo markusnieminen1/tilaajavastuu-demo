@@ -91,5 +91,5 @@ def embedder():
 @pytest.fixture
 def client(repo, embedder):
     app.dependency_overrides = {get_repo: lambda: repo, get_embedder: lambda: embedder}
-    yield TestClient(app)
+    yield TestClient(app, client=("127.0.0.1", 50000))
     app.dependency_overrides = {}

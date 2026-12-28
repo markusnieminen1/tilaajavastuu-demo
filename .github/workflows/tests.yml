@@ -97,6 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SITE_PASSWORD: only-for-this-test
+      RAG_API_TOKEN: only-for-this-test
     steps:
       - uses: actions/checkout@v7
       - run: docker compose -f local/docker-compose.yml up -d --build --wait
@@ -106,8 +107,11 @@ jobs:
           cp deploy/.example.env deploy/.env
           REGISTRY=local docker compose -f deploy/docker-compose.yml up -d --wait
       - run: bash .github/scripts/check_lock.sh http://127.0.0.1:8080 "$SITE_PASSWORD"
-      # The law search is open past nginx: it does its own authentication
-      - run: curl -fsS -m 10 http://127.0.0.1:8080/rag/api/v1/health
+      # The law search is past the site password and asks for its own token
+      - run: |
+          health=http://127.0.0.1:8080/rag/api/v1/health
+          [[ $(curl -s -m 10 -o /dev/null -w '%{http_code}' "$health") == 401 ]]
+          curl -fsS -m 10 -H "Authorization: Bearer $RAG_API_TOKEN" "$health"
 
   # The one check the branch rule requires. A light run gets another name, so it can't satisfy main.
   gate:

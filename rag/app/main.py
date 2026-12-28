@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api.v1.router import router
+from app.auth import is_allowed
 from app.config import env_file
 from app.services.embeddings import EmbeddingError
 
@@ -44,6 +45,14 @@ app = FastAPI(title="tilaajavastuu-rag", lifespan=lifespan)
 app.include_router(router)
 app.add_exception_handler(RequestValidationError, answer_invalid_request)
 app.add_exception_handler(EmbeddingError, answer_embedding_error)
+
+
+# Middleware and not a route dependency, so that the API docs are covered too.
+@app.middleware("http")
+async def require_token(request: Request, call_next):
+    if is_allowed(request):
+        return await call_next(request)
+    return JSONResponse({"detail": "Not authenticated"}, 401, {"WWW-Authenticate": "Bearer"})
 
 
 if __name__ == "__main__":
