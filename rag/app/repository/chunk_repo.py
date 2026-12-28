@@ -84,6 +84,24 @@ class ChunkRepo:
         )
         return [row["source"] for row in self._rows(query, {"limit": MAX_LISTED})]
 
+    def list_citations(self, source: str | None) -> list[dict]:
+        where = " WHERE metadata ->> 'source' = :source" if source else ""
+        # By the leading number first, so that 9 § comes before 10 §.
+        query = text(
+            "SELECT source, section, subsection, title, source_url FROM ("
+            "SELECT DISTINCT metadata ->> 'source' AS source,"
+            " metadata ->> 'section' AS section,"
+            " metadata ->> 'subsection' AS subsection,"
+            " metadata ->> 'title' AS title,"
+            " metadata ->> 'source_url' AS source_url"
+            f" FROM rag.chunks{where}) AS cited"
+            " ORDER BY source,"
+            " CAST(substring(section FROM '^[0-9]+') AS numeric), section,"
+            " CAST(substring(subsection FROM '^[0-9]+') AS numeric), subsection,"
+            " title, source_url LIMIT :limit"
+        )
+        return self._rows(query, {"source": source, "limit": MAX_LISTED})
+
     def delete(self, chunk_id: UUID) -> int:
         return self._delete("id = :value", chunk_id)
 

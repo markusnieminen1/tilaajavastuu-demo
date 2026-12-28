@@ -22,6 +22,18 @@ class Sources(BaseModel):
     sources: list[str]
 
 
+class Citation(BaseModel):
+    source: str
+    section: str | None
+    subsection: str | None
+    title: str | None
+    source_url: str | None
+
+
+class Citations(BaseModel):
+    citations: list[Citation]
+
+
 class Deleted(BaseModel):
     deleted: int
 

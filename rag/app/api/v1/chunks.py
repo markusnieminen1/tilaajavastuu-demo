@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.api.dependencies import get_embedder, get_repo
 from app.repository.chunk_repo import ChunkRepo
 from app.schemas.chunks import ChunkList
-from app.schemas.response import CreatedChunks, Deleted, Sources
+from app.schemas.response import Citations, CreatedChunks, Deleted, Sources
 from app.services.chunks import add_chunks
 from app.services.embeddings import Embedder
 
@@ -25,6 +25,14 @@ def create_chunks(
 @router.get("/sources")
 def list_sources(repo: ChunkRepo = Depends(get_repo)) -> Sources:
     return Sources(sources=repo.list_sources())
+
+
+@router.get("/citations")
+def list_citations(
+    source: str | None = Query(None, pattern=r"^[^\x00]*$"),
+    repo: ChunkRepo = Depends(get_repo),
+) -> Citations:
+    return Citations(citations=repo.list_citations(source))
 
 
 @router.delete("/{chunk_id}")
