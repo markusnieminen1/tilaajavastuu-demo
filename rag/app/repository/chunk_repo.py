@@ -5,6 +5,8 @@ from uuid import UUID
 
 from sqlalchemy import Engine, text
 
+MAX_LISTED = 1000
+
 
 def as_vector(values: list[float]) -> str:
     return json.dumps(values)
@@ -74,6 +76,13 @@ class ChunkRepo:
         )
         parameters |= {"words": words, "limit": limit}
         return self._rows(query, parameters)
+
+    def list_sources(self) -> list[str]:
+        query = text(
+            "SELECT DISTINCT metadata ->> 'source' AS source FROM rag.chunks"
+            " ORDER BY source LIMIT :limit"
+        )
+        return [row["source"] for row in self._rows(query, {"limit": MAX_LISTED})]
 
     def delete(self, chunk_id: UUID) -> int:
         return self._delete("id = :value", chunk_id)

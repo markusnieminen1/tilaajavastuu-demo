@@ -18,6 +18,10 @@ class SearchResults(BaseModel):
     results: list[SearchResult]
 
 
+class Sources(BaseModel):
+    sources: list[str]
+
+
 class Deleted(BaseModel):
     deleted: int
 

@@ -4,6 +4,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from app.repository.chunk_repo import MAX_LISTED
+
 LAW = "Tilaajavastuulaki 1233/2006"
 
 
@@ -108,3 +110,23 @@ def test_deleting_without_a_source_deletes_nothing(client, engine, params):
 
     assert client.delete("/api/v1/chunks", params=params).status_code == 422
     assert rows(engine) == 1
+
+
+def test_listing_sources_gives_each_once(client):
+    client.post("/api/v1/chunks", json=[chunk("a"), chunk("b"), chunk("c", source="Ohje")])
+
+    response = client.get("/api/v1/chunks/sources")
+
+    assert (response.status_code, response.json()) == (200, {"sources": ["Ohje", LAW]})
+
+
+def test_listing_without_chunks_is_empty(client):
+    assert client.get("/api/v1/chunks/sources").json() == {"sources": []}
+
+
+@pytest.mark.parametrize("count", [MAX_LISTED, MAX_LISTED + 1])
+def test_lists_stop_at_the_limit(client, count):
+    chunks = [chunk("a", source=f"s{n:04}") for n in range(count)]
+    client.post("/api/v1/chunks", json=chunks)
+
+    assert len(client.get("/api/v1/chunks/sources").json()["sources"]) == MAX_LISTED
