@@ -56,9 +56,9 @@ Under `/api/v1`. The request schemas are [below](#request-schemas).
 - Semantic search only sees chunks embedded with the current `EMBEDDING_MODEL`. After changing it, load the sources again.
 - The search is exact, without a vector index: there are a few hundred chunks at most, and without an index the model can have any number of dimensions.
 
-Every route, the API docs included, needs `Authorization: Bearer <RAG_API_TOKEN>`, and answers `401` without it. Requests from the service's own machine need none: the loader and the health check run inside its container. A request from outside the container is not from the same machine, even on the same server. The backend sends the token from the same `.env`. Without a token set, only the same machine gets in.
+Every route except the Swagger docs (`/docs`, `/openapi.json`) needs `Authorization: Bearer <RAG_API_TOKEN>`, and answers `401` without it. Requests from the service's own machine need none: the loader and the health check run inside its container. A request from outside the container is not from the same machine, even on the same server. The backend sends the token from the same `.env`. Without a token set, only the same machine gets in.
 
-The web server of [deploy/](../deploy/README.md) forwards `/rag/` here, and the local one does not.
+The web server of [deploy/](../deploy/README.md) forwards `/rag/` here and asks for the site password on the docs. The local one does not forward: the docs are at http://127.0.0.1:8001/docs. To call a route from them, paste the token into **Authorize**.
 
 ### Request schemas
 

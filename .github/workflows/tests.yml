@@ -112,6 +112,9 @@ jobs:
           health=http://127.0.0.1:8080/rag/api/v1/health
           [[ $(curl -s -m 10 -o /dev/null -w '%{http_code}' "$health") == 401 ]]
           curl -fsS -m 10 -H "Authorization: Bearer $RAG_API_TOKEN" "$health"
+          docs=http://127.0.0.1:8080/rag/docs
+          [[ $(curl -s -m 10 -o /dev/null -w '%{http_code}' "$docs") == 401 ]]
+          curl -fsS -m 10 -u "demo:$SITE_PASSWORD" "$docs" | grep -q /rag/openapi.json
 
   # The one check the branch rule requires. A light run gets another name, so it can't satisfy main.
   gate:

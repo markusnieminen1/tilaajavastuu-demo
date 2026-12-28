@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBearer
 
 from app.api.v1.router import router
 from app.auth import is_allowed
@@ -41,7 +42,9 @@ def answer_invalid_request(request: Request, error: RequestValidationError) -> J
     return JSONResponse({"detail": detail}, status_code=422)
 
 
-app = FastAPI(title="tilaajavastuu-rag", lifespan=lifespan)
+# Only gives the docs their Authorize button, the middleware below does the checking.
+bearer = Depends(HTTPBearer(auto_error=False))
+app = FastAPI(title="tilaajavastuu-rag", lifespan=lifespan, dependencies=[bearer])
 app.include_router(router)
 app.add_exception_handler(RequestValidationError, answer_invalid_request)
 app.add_exception_handler(EmbeddingError, answer_embedding_error)

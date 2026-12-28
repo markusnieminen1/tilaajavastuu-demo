@@ -42,7 +42,7 @@ Runs the images that CI pushes to the container registry. The server needs Docke
    */2 * * * * flock -n /tmp/tilaajavastuu.lock $HOME/tilaajavastuu/update.sh >> $HOME/update.log 2>&1
    ```
 
-nginx serves the site at `/`, passes `/api/` to the backend and `/rag/` to the law search, for example `/rag/api/v1/health`. The site and `/api/` ask for the password. `/rag/` asks for `Authorization: Bearer <RAG_API_TOKEN>` instead. nginx limits it to 2 requests a second with bursts of 10, and answers `429` above that. Behind a proxy on the host, such as Tailscale, all callers share that limit.
+nginx serves the site at `/`, passes `/api/` to the backend and `/rag/` to the law search, for example `/rag/api/v1/health`. The site and `/api/` ask for the password. `/rag/` asks for `Authorization: Bearer <RAG_API_TOKEN>` instead. Its Swagger docs are at `/rag/docs`, behind the site password. Paste the token into **Authorize** to call a route from there. nginx limits it to 2 requests a second with bursts of 10, and answers `429` above that. Behind a proxy on the host, such as Tailscale, all callers share that limit.
 
 The site listens on 127.0.0.1:8080 only. [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) puts it on the web over HTTPS, at the server's `ts.net` address:
 
