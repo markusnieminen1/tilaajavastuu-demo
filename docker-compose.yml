@@ -17,6 +17,7 @@ services:
 
   backend:
     build: backend
+    image: ${REGISTRY:-local}/tilaajavastuu-backend:latest
     env_file:
       - path: .env
         required: false
@@ -37,6 +38,7 @@ services:
 
   rag:
     build: rag
+    image: ${REGISTRY:-local}/tilaajavastuu-rag:latest
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/tilaajavastuu
       # Only its own keys, from the shell or .env
@@ -54,6 +56,7 @@ services:
 
   frontend:
     build: frontend
+    image: ${REGISTRY:-local}/tilaajavastuu-frontend:latest
     environment:
       SITE_PASSWORD: ${SITE_PASSWORD:-}
     ports:

@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Pushes to main run one at a time and in order, so an older one never overwrites newer images.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'main' || github.run_id }}
+  queue: max
+
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -24,7 +29,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE_BRANCH: ${{ github.base_ref }}
-          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
+          BASE_COMMIT: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash .github/scripts/scopes.sh "$EVENT" "$BASE_BRANCH" "$BASE_COMMIT" >> "$GITHUB_OUTPUT"
 
   backend:
@@ -106,3 +111,26 @@ jobs:
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+
+  publish:
+    needs: [changes, gate]
+    # !cancelled() keeps the job from being skipped just because an unchanged side was skipped
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.gate.result == 'success' &&
+      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' ||
+      needs.changes.outputs.rag == 'true')
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: ${{ secrets.UPCLOUD_CONTAINER_REGISTRY_ADDRESS }}
+      SERVICES: >-
+        ${{ needs.changes.outputs.backend == 'true' && 'backend' || '' }}
+        ${{ needs.changes.outputs.rag == 'true' && 'rag' || '' }}
+        ${{ needs.changes.outputs.frontend == 'true' && 'frontend' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          USERNAME: ${{ secrets.UPCLOUD_CONTAINER_REGISTRY_USERNAME }}
+          PASSWORD: ${{ secrets.UPCLOUD_CONTAINER_REGISTRY }}
+        run: docker login "$REGISTRY" --username "$USERNAME" --password-stdin <<<"$PASSWORD"
+      - run: docker compose build $SERVICES
+      - run: docker compose push $SERVICES
