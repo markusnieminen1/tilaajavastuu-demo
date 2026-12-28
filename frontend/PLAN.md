@@ -65,12 +65,25 @@ The check button creates one run in the backend. The view follows its events and
 - A note says that only four requirements are checked and that a file's authenticity is not verified.
 - The progress view is shown while the files are sent, so they cannot be sent twice.
 - A refusal that names files returns to the landing page with the files still chosen. Each bad file is marked and has its reason next to it. Removing or replacing a file clears its mark.
+- Under the extracted values is the [chat](#chat).
 - Below everything, small and grey: each model's calls, tokens and cost, said to be an estimate from list prices.
 - Any other rejected upload, a failed run or a lost connection shows *Tarkistus epäonnistui* with the reason and no verdict.
 - The statuses and the verdict come from the backend.
+
+## Chat
+
+A question field under a finished result, for questions about the result or the law.
+
+- The answers stay on the page above the field, oldest first, each under its question. They are gone when the user leaves the view.
+- An answer has numbered marks that lead to its source list: section, title, quoted text and a link.
+- An answer that cites nothing says so, with a bar.
+- A line says that AI writes the answers and that they should be checked in the source.
+- A question has at most 500 characters. A longer one is not cut: its length is shown and it cannot be sent.
+- After an error the question stays in the field. The limit of 20 questions comes from the backend.
+- All text is shown as text, and only `http` and `https` addresses become links.
 
 ## Open points
 
 - [x] Component library. Suggestion: Mantine, which has the file drop area ready made. **Done:** Mantine.
 - [ ] One-click sample documents: they make the demo easy to try, but add an element to the page.
-- [ ] Results view. Ideas so far: a row per requirement (pass, fail or unclear) with its section and source PDF, live progress, human approve or reject, and a secondary chat about the rules. Rows and progress are built; approve or reject and the chat are not.
+- [ ] Results view. Ideas so far: a row per requirement (pass, fail or unclear) with its section and source PDF, live progress, human approve or reject, and a secondary chat about the rules. Rows, progress and the chat are built; approve or reject is not.

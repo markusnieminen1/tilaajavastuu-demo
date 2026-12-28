@@ -342,3 +342,12 @@ test('a warning is shown with the result', async () => {
 
   expect(screen.getByText('Yrityksen nimi ei ole sama.')).toBeTruthy()
 })
+
+test('questions can be asked only after the check has finished', async () => {
+  await renderView()
+  sendEvent('requirement', result.requirements[0])
+  expect(screen.queryByRole('textbox', { name: 'Kysymys' })).toBeNull()
+
+  sendEvent('finished', result)
+  screen.getByRole('textbox', { name: 'Kysymys' })
+})
