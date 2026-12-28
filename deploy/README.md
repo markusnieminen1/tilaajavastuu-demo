@@ -16,7 +16,7 @@ Runs the images that CI pushes to the container registry. The server needs Docke
    cp .example.env .env
    ```
 
-   `REGISTRY` is the registry address without `https://`. `ANTHROPIC_API_KEY`, `FEATHERLESS_API_KEY` and `SITE_PASSWORD` are needed too.
+   `REGISTRY` is the registry address without `https://`. `ANTHROPIC_API_KEY`, `FEATHERLESS_API_KEY`, `SITE_PASSWORD` and `RAG_API_TOKEN` are needed too. Make the token with `openssl rand -hex 32`. Without it the chat can't search the law.
 
 3. Log in to the registry, once:
 
@@ -42,7 +42,7 @@ Runs the images that CI pushes to the container registry. The server needs Docke
    */2 * * * * flock -n /tmp/tilaajavastuu.lock $HOME/tilaajavastuu/update.sh >> $HOME/update.log 2>&1
    ```
 
-nginx serves the site at `/`, passes `/api/` to the backend and `/rag/` to the law search, for example `/rag/api/v1/health`. The site and `/api/` ask for the password. `/rag/` does not: the law search has to check its callers itself. nginx limits it to 2 requests a second with bursts of 10, and answers `429` above that. Behind a proxy on the host, such as Tailscale, all callers share that limit.
+nginx serves the site at `/`, passes `/api/` to the backend and `/rag/` to the law search, for example `/rag/api/v1/health`. The site and `/api/` ask for the password. `/rag/` asks for `Authorization: Bearer <RAG_API_TOKEN>` instead. Its Swagger docs are at `/rag/docs`, behind the site password. Paste the token into **Authorize** to call a route from there. nginx limits it to 2 requests a second with bursts of 10, and answers `429` above that. Behind a proxy on the host, such as Tailscale, all callers share that limit.
 
 The site listens on 127.0.0.1:8080 only. [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) puts it on the web over HTTPS, at the server's `ts.net` address:
 

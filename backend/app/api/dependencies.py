@@ -3,7 +3,7 @@ from functools import cache
 import anthropic
 import httpx
 
-from app.config import anthropic_api_key, database_url, rag_url
+from app.config import anthropic_api_key, database_url, rag_headers, rag_url
 from app.database import PostgresRunStore
 from app.law_search import LawSearch
 from app.llm.chat import ClaudeChat
@@ -28,4 +28,4 @@ def get_chat() -> ClaudeChat:
 
 @cache
 def get_law_search() -> LawSearch:
-    return LawSearch(httpx.Client(base_url=rag_url(), timeout=20))
+    return LawSearch(httpx.Client(base_url=rag_url(), headers=rag_headers(), timeout=20))

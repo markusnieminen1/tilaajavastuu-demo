@@ -3,12 +3,14 @@ import re
 
 import pytest
 
+from app.api.dependencies import get_law_search
 from app.config import (
     BACKEND_DIR,
     ENV_FILES,
     anthropic_api_key,
     code_version,
     load_env,
+    rag_headers,
     rag_url,
 )
 
@@ -86,3 +88,23 @@ def test_rag_url_has_a_local_default(monkeypatch):
 
     monkeypatch.setenv("RAG_URL", "http://rag:8001")
     assert rag_url() == "http://rag:8001"
+
+
+@pytest.mark.parametrize(
+    ("token", "headers"),
+    [("secret\n", {"Authorization": "Bearer secret"}), ("", {}), (None, {})],
+)
+def test_the_rag_token_is_sent_only_when_set(monkeypatch, token, headers):
+    monkeypatch.delenv("RAG_API_TOKEN", raising=False)
+    if token is not None:
+        monkeypatch.setenv("RAG_API_TOKEN", token)
+
+    assert rag_headers() == headers
+
+
+def test_the_law_search_sends_the_token(monkeypatch):
+    monkeypatch.setenv("RAG_API_TOKEN", "secret")
+    get_law_search.cache_clear()
+
+    assert get_law_search().client.headers["Authorization"] == "Bearer secret"
+    get_law_search.cache_clear()

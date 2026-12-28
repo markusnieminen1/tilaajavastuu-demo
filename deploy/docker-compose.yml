@@ -40,6 +40,9 @@ services:
       # Only its own keys
       FEATHERLESS_API_KEY:
       EMBEDDING_MODEL:
+      RAG_API_TOKEN:
+      # The path nginx serves it under, so that the API docs find it
+      UVICORN_ROOT_PATH: /rag
     ports:
       - "127.0.0.1:8001:8001"
     depends_on:
