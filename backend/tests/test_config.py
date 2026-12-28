@@ -1,8 +1,16 @@
+import os
 import re
 
 import pytest
 
-from app.config import anthropic_api_key, code_version
+from app.config import (
+    BACKEND_DIR,
+    ENV_FILES,
+    anthropic_api_key,
+    code_version,
+    load_env,
+    rag_url,
+)
 
 NAMES = ["ANTHROPIC_API_KEY", "anthropic_api_key"]
 
@@ -41,3 +49,40 @@ def test_code_version_is_the_git_commit_by_default(monkeypatch, uncached_code_ve
     monkeypatch.delenv("CODE_VERSION", raising=False)
 
     assert re.fullmatch("[0-9a-f]{7,}", code_version())
+
+
+@pytest.fixture
+def env_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(os, "environ", {"SET": "environment", "EMPTY": ""})
+    root, backend = tmp_path / "root.env", tmp_path / "backend.env"
+    root.write_text("SET=root\nBOTH=root\nEMPTY=root\nBLANK=\n")
+    backend.write_text("BOTH=backend\nBLANK=backend\nONLY=backend\n")
+    return root, backend
+
+
+def test_the_environment_wins_over_the_root_file_and_it_over_the_backend_one(env_files):
+    load_env(env_files)
+
+    assert os.environ.items() >= {
+        "SET": "environment",
+        "EMPTY": "root",
+        "BOTH": "root",
+        "BLANK": "backend",
+        "ONLY": "backend",
+    }.items()
+
+
+def test_a_missing_env_file_is_skipped(tmp_path):
+    load_env((tmp_path / "none",))
+
+
+def test_the_root_env_file_is_read():
+    assert ENV_FILES == (BACKEND_DIR.parent / ".env", BACKEND_DIR / ".env")
+
+
+def test_rag_url_has_a_local_default(monkeypatch):
+    monkeypatch.delenv("RAG_URL", raising=False)
+    assert rag_url() == "http://127.0.0.1:8001"
+
+    monkeypatch.setenv("RAG_URL", "http://rag:8001")
+    assert rag_url() == "http://rag:8001"

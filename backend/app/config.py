@@ -3,9 +3,24 @@ import subprocess
 from functools import cache
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-ENV_FILE = BACKEND_DIR / ".env"
+# The keys are in the .env of the repo root; a backend/.env fills in what it lacks
+ENV_FILES = (BACKEND_DIR.parent / ".env", BACKEND_DIR / ".env")
 LOCAL_DATABASE_URL = "postgresql+psycopg://postgres:postgres@127.0.0.1:5432/tilaajavastuu"
+
+
+def load_env(files: tuple[Path, ...] = ENV_FILES) -> None:
+    """The environment wins over the files, and an earlier file over a later one."""
+    for file in files:
+        for name, value in dotenv_values(file).items():
+            if value and not os.environ.get(name):
+                os.environ[name] = value
+
+
+def rag_url() -> str:
+    return os.environ.get("RAG_URL", "http://127.0.0.1:8001")
 
 
 def database_url() -> str:

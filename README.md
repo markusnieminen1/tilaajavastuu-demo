@@ -6,16 +6,17 @@ Before signing a contract, a contractor has to collect certain documents from it
 
 > **Status:** early development.
 >
-> - **Built:** uploading PDFs, reading them with Claude, checking them with plain rules, and showing the result in the UI as the check runs, with a saved trace.
-> - **Not built yet:** the law search, the explanation and draft request, scanned PDFs and human decisions.
+> - **Built:** uploading PDFs, reading them with Claude, checking them with plain rules, showing the result in the UI as the check runs with a saved trace, and questions about the law with cited sources.
+> - **Not built yet:** the draft request for missing documents, scanned PDFs and human decisions.
 
 ## How it works
 
 1. On upload, a checker agent says what each PDF is. A wrong or second document of a kind refuses the whole upload.
 2. An extraction agent reads each PDF and returns structured data.
 3. Plain Python rules check the data and return *pass*, *fail* or *unclear*.
-4. The main agent explains the result, cites the law and drafts a request for missing documents.
-5. Unclear cases go to a human.
+4. Code explains every check with the values it used and the section of the law.
+5. Under the result the user can ask about the law. A second agent searches the Act and answers, and the API attaches the quoted passages.
+6. Unclear cases go to a human.
 
 The model reads, code decides: a language model never makes the legal check itself.
 
@@ -31,10 +32,12 @@ cd tilaajavastuu-demo
 With [Docker](https://www.docker.com/) alone, from the repo root:
 
 ```bash
-cp backend/.example.env backend/.env    # first time only, then add your Anthropic API key
-cp .example.env .env                    # first time only, then choose a password for the site
+cp .example.env .env                    # first time only: API keys and a password for the site
 CODE_VERSION=$(git rev-parse --short HEAD) docker compose up -d --build --wait
+docker compose exec rag python -m loader # first time only: loads the law
 ```
+
+The `.env` needs `ANTHROPIC_API_KEY` to read documents and answer questions, `FEATHERLESS_API_KEY` for the law search ([Featherless](https://featherless.ai/) embeddings) and `SITE_PASSWORD`.
 
 The site is at http://127.0.0.1:8080. nginx is in front of everything: it asks for the user name `demo` and the password, serves the UI and passes `/api` on to the backend. Without a password it does not start. `CODE_VERSION` is saved with each run. The ports are open to this machine only. Don't open them before there is HTTPS: without it the password travels unencrypted.
 
@@ -47,11 +50,20 @@ You need [uv](https://docs.astral.sh/uv/), which also installs the right Python 
 Backend, at http://127.0.0.1:8000 (API docs at `/docs`):
 
 ```bash
+cp .example.env .env           # first time only: add the API keys
 docker compose up -d --wait db # PostgreSQL
 cd backend
-cp .example.env .env           # first time only, then add your Anthropic API key
 uv run alembic upgrade head    # create the tables
 uv run python -m app.main
+```
+
+The law search, in another terminal, see [rag/README.md](rag/README.md):
+
+```bash
+cd rag
+uv run alembic upgrade head
+uv run python -m app.main      # http://127.0.0.1:8001
+uv run python -m loader        # once, in another terminal
 ```
 
 Frontend, in another terminal. Vite prints the address:
@@ -76,32 +88,34 @@ GitHub Actions runs `.github/workflows/tests.yml`:
 | Push to `main` | tests | tests, lint, build |
 | Pull request into another branch | tests, if `backend/` changed | tests, if `frontend/` changed |
 
-Pull requests into `main` and pushes to it also build the Docker images and check that the site is locked. A change under `.github/` runs both sides. The check to require on `main` is `main-gate`. CI has no PostgreSQL, so the database tests are skipped there.
+Pull requests into `main` and pushes to it also build the Docker images and check that the site is locked. `rag/` has its own job with a pgvector database. A change under `.github/` runs all sides. The check to require on `main` is `main-gate`. The backend job has no PostgreSQL, so its database tests are skipped there.
 
 ## Structure
 
 ```text
 .
 ├── backend/
-│   ├── app/          # API, document schemas, rules, agent and RAG
+│   ├── app/          # API, document schemas, rules and agents
 │   ├── evals/        # Model quality with the example documents
 │   ├── examples/     # Made-up documents and the test cases
 │   ├── migrations/   # Database versions
 │   └── tests/        # Backend tests
 ├── frontend/          # React UI
+├── rag/               # Law search: its own API, loader and evaluation
 ├── CLAUDE.md          # Instructions for Claude Code
-├── docker-compose.yml # Database, backend and UI
+├── docker-compose.yml # Database, backend, law search and UI
 └── PLAN.md            # Plan and open points
 ```
 
-Added when first needed: `data/` (law sources) and `infra/` (Terraform).
+Added when first needed: `infra/` (Terraform).
 
 More detail:
 
 - [Plan](PLAN.md)
 - [Backend](backend/README.md), [backend plan](backend/PLAN.md) and [what each verdict needs](backend/DOCUMENTS.md)
 - [Frontend](frontend/README.md) and [frontend plan](frontend/PLAN.md)
+- [Law search](rag/README.md)
 
 ## Tech
 
-Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript and React. Extraction uses Claude. pgvector is not added yet.
+Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript and React. Extraction and answers use Claude, search embeddings come from Featherless.

@@ -2,11 +2,13 @@
 
 from io import BytesIO
 
-from pypdf import PdfReader
+from pypdf import PageObject, PdfReader
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_FILES = 10
 MAX_PAGES = 10
+# PDF operators that put something on the page: text, shapes, images
+MARKS = {b"Tj", b"TJ", b"'", b'"', b"S", b"s", b"f", b"F", b"f*", b"B", b"B*", b"b", b"b*", b"sh", b"Do", b"INLINE IMAGE"}
 
 
 class UnreadablePdf(Exception):
@@ -31,17 +33,24 @@ def count_pages(content: bytes) -> int:
     return len(open_pdf(content).pages)
 
 
-def read_pages(content: bytes) -> list[str]:
+def read_pages(content: bytes) -> list[tuple[PageObject, str]]:
     reader = open_pdf(content)
     try:
-        return [page.extract_text().strip() for page in reader.pages]
+        return [(page, page.extract_text().strip()) for page in reader.pages]
     except Exception as error:
         raise UnreadablePdf from error
 
 
+def is_empty(page: PageObject) -> bool:
+    """A printout often ends in a page with nothing on it, which hides nothing."""
+    content = page.get_contents()
+    return content is None or not any(operator in MARKS for _, operator in content.operations)
+
+
 def read_text(content: bytes) -> str:
-    return "\n".join(read_pages(content)).strip()
+    return "\n".join(text for _, text in read_pages(content)).strip()
 
 
 def pages_without_text(content: bytes) -> list[int]:
-    return [number for number, text in enumerate(read_pages(content), start=1) if not text]
+    pages = enumerate(read_pages(content), start=1)
+    return [number for number, (page, text) in pages if not text and not is_empty(page)]

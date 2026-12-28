@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Box, Button, Text, Title } from '@mantine/core'
+import { Chat } from '../chat/Chat'
 import marks from '../marks.module.css'
 import {
   requirementNames, stepTitles, type CheckProgress, type CheckResult, type Verdict,
@@ -82,6 +83,7 @@ export function CheckView({ run, onReturn }: CheckViewProps) {
         <Box className={classes.fadeIn}>
           {result.rejectedFiles.length > 0 && <RejectedFiles files={result.rejectedFiles} />}
           <ExtractedValues values={result.extractedValues} />
+          <Chat run={run} />
           <Button mt="xl" onClick={onReturn}>Palaa alkuun</Button>
           {result.usage && <ModelUsage usage={result.usage} />}
         </Box>

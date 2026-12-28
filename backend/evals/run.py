@@ -8,11 +8,10 @@ import sys
 from types import SimpleNamespace
 
 import anthropic
-from dotenv import load_dotenv
 
 from app.agent.gate import checks_of, classify_files
 from app.agent.graph import build_graph
-from app.config import ENV_FILE, anthropic_api_key
+from app.config import anthropic_api_key, load_env
 from app.documents.reading import read_text
 from app.documents.schemas import RejectedFile, RunResult, Upload
 from app.llm.claude import ClaudeReader, ClaudeVerifier
@@ -162,7 +161,7 @@ def documents(cases: list[str]) -> dict[bytes, Upload]:
 
 
 def main(cases: list[str]) -> None:
-    load_dotenv(ENV_FILE)
+    load_env()
     client = anthropic.Anthropic(api_key=anthropic_api_key())
     reader = CachingReader(ClaudeReader(client))
     verifier = CachingReader(ClaudeVerifier(client))

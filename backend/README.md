@@ -1,21 +1,18 @@
 # backend
 
-The backend: a FastAPI service with the LangGraph agent, the check rules and the RAG search. See the [root README](../README.md) for the project overview.
+The backend: a FastAPI service with the check rules and two LangGraph agents, one that checks the documents and one that answers questions. The law search is its own service, [rag](../rag/README.md). See the [root README](../README.md) for the project overview.
 
 ## Status
 
-- **Built:** upload, PDF text reading, extraction and checking with Claude, the check rules, saved runs with progress events and a trace, the example documents and the eval script.
-- **Stubs:** the RAG routes answer `501 Not Implemented`, and `rag/` and `llm/embeddings.py` are empty.
-- **Not built:** law search, follow-up questions, scanned PDFs and human decisions.
-
-The RAG API below describes the intended design.
+- **Built:** upload, PDF text reading, extraction and checking with Claude, the check rules, saved runs with progress events and a trace, follow-up questions with cited sources, the example documents and the eval script.
+- **Not built:** scanned PDFs and human decisions.
 
 ## Running
 
 From `backend/`:
 
 ```bash
-cp .example.env .env               # then add your Anthropic API key
+cp .example.env .env               # settings; the API keys go in the .env of the repo root
 docker compose up -d --wait db     # PostgreSQL 17 on 127.0.0.1:5432
 uv run alembic upgrade head        # create the tables
 uv run python -m app.main          # http://127.0.0.1:8000, reloads on changes
@@ -24,7 +21,7 @@ uv run python -m examples.generate # write the example PDFs to examples/pdf/
 uv run python -m evals.run         # example PDFs through the real model, costs money
 ```
 
-The compose file is in the repo root and also starts the whole app, see the [root README](../README.md). Run Python as a module (`-m`) so that `app` is found. The server reads `.env` when it starts: `ANTHROPIC_API_KEY`, and `DATABASE_URL` to override the local database. Don't copy over an `.env` that already holds your key.
+The compose file is in the repo root and also starts the whole app, see the [root README](../README.md). Run Python as a module (`-m`) so that `app` is found. The server reads the `.env` of the repo root and then `backend/.env` when it starts. The environment wins over both, and the root file over the backend one. `ANTHROPIC_API_KEY` is needed, `DATABASE_URL` overrides the local database and `RAG_URL` the address of the law search (`http://127.0.0.1:8001`). Don't copy over an `.env` that already holds your key.
 
 The tests call no model and need no key. The eval takes case names (`uv run python -m evals.run vaara_antaja`); without them it runs all of them. A second model (Claude Sonnet 5.6) also reads each PDF itself, without seeing the first answers, and the eval lists where the two disagree. Only the comparison with the true data decides the exit code.
 
@@ -35,11 +32,11 @@ app/
 ├── main.py          # FastAPI app
 ├── config.py        # Settings from the environment
 ├── database.py      # Saved runs and their trace events
+├── law_search.py    # Asks the rag service for sections of the law
 ├── api/             # Route handlers and upload checks
-├── agent/           # LangGraph graph: read, extract, check
+├── agent/           # LangGraph graphs: the check, and the questions about it
 ├── documents/       # PDF reading, schemas and display values
 ├── rules/           # Legitimacy, requirement rules and verdict
-├── rag/             # Storing and searching the law and guidance (not built)
 └── llm/             # The only place that calls model APIs
 ```
 
@@ -63,6 +60,8 @@ More: [backend plan](PLAN.md) and [what each verdict needs](DOCUMENTS.md).
 | `GET /api/v1/runs/{id}/events` | Server-sent events `step`, `requirement`, `finished` and `failed`, replayed from the start |
 | `GET /api/v1/runs/{id}` | Status and result. Each requirement lists its `checks` with an explanation, and `usage` sums the model calls, tokens and estimated cost |
 | `GET /api/v1/runs/{id}/trace` | Every saved event of the run |
+| `POST /api/v1/runs/{id}/questions` | A question about a finished run, answered with cited sources |
+| `GET /api/v1/runs/{id}/questions` | The answers so far, oldest first |
 
 Every upload is assumed to be for a contract the law covers, so the 4 § limits are not asked about.
 
@@ -77,200 +76,22 @@ An upload takes at most 10 files of 5 MB and 10 pages each, with different names
 - `api/` handles HTTP and leaves the work to the other modules.
 - `agent/` fixes the order of the steps, so a model cannot skip the check.
 
-## RAG API
+## Questions
 
-Stores and searches the Contractor's Liability Act (1233/2006) and related guidance. The API takes ready-made chunks. A separate script will split the sources by section.
+`POST` takes `{"question": "..."}`, 1 to 500 characters, and answers:
 
-### `POST /api/v1/chunks`
-Adds new chunks to the database and computes their embeddings.
-
-**Schema:**
 ```json
 {
-  "$schema": "https://json-schema.org",
-  "title": "ChunkCreateRequest",
-  "type": "array",
-  "minItems": 1,
-  "items": {
-    "type": "object",
-    "required": ["content", "metadata"],
-    "additionalProperties": false,
-    "properties": {
-      "content": {
-        "type": "string",
-        "minLength": 1
-      },
-      "metadata": {
-        "type": "object",
-        "required": ["source"],
-        "additionalProperties": true,
-        "properties": {
-          "source": { "type": "string", "minLength": 1 },
-          "section": { "type": "string" },
-          "title": { "type": "string" },
-          "source_url": { "type": "string" }
-        }
-      }
-    }
-  }
+  "question": "Kuinka vanha todistus saa olla?",
+  "parts": [{ "text": "Enintään kolme kuukautta.", "sources": [1] }],
+  "sources": [
+    { "number": 1, "source": "Tilaajavastuulaki 1233/2006", "section": "7 §", "title": "...", "url": "https://...", "quote": "..." }
+  ]
 }
 ```
 
-**Example request:**
-```json
-[
-  {
-    "content": "Tilaajan on pyydettävä sopimuspuolelta selvitys siitä, onko yritys merkitty ennakkoperintärekisteriin ja työnantajarekisteriin sekä arvonlisäverovelvollisten rekisteriin.",
-    "metadata": {
-      "source": "Tilaajavastuulaki 1233/2006",
-      "section": "5 §",
-      "title": "Tilaajan selvitysvelvollisuus",
-      "source_url": "https://finlex.fi"
-    }
-  }
-]
-```
+The joined `parts` are the answer in plain text. `sources` holds only what was cited and is empty when nothing was. Errors: `404` unknown run, `409` run not finished, `422` bad question, `429` after 20 questions about a run, `503` law search or model unavailable.
 
----
+Claude Sonnet 5.6 has one tool, `search_law`, which asks the [rag service](../rag/README.md) both by meaning and by words, at most 3 times per question. All hits by meaning come first and hits by words only add to them, at most 8 chunks. The chunks go to the model as search results with citations on, so the sources and quotes come from the API's citations and never from the text the model wrote.
 
-### `POST /api/v1/search/semantic`
-Finds the chunks closest in meaning with vector search (`pgvector`). The local database image does not include `pgvector` yet: switch to `pgvector/pgvector:pg17` when building this.
-
-**Schema:**
-```json
-{
-  "$schema": "https://json-schema.org",
-  "title": "SemanticSearchRequest",
-  "type": "object",
-  "required": ["query"],
-  "additionalProperties": false,
-  "properties": {
-    "query": {
-      "type": "string",
-      "minLength": 1
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 20,
-      "default": 5
-    },
-    "filters": {
-      "type": "object",
-      "additionalProperties": true,
-      "default": {}
-    }
-  }
-}
-```
-
-**Example request:**
-```json
-{
-  "query": "Milloin tilaajan ei tarvitse pyytää selvityksiä?",
-  "limit": 3,
-  "filters": {
-    "source": "Tilaajavastuulaki 1233/2006"
-  }
-}
-```
-
----
-
-### `POST /api/v1/search/keyword`
-Finds chunks by keyword with PostgreSQL's Finnish full-text search (`tsvector`).
-
-**Schema:**
-```json
-{
-  "$schema": "https://json-schema.org",
-  "title": "KeywordSearchRequest",
-  "type": "object",
-  "required": ["query"],
-  "additionalProperties": false,
-  "properties": {
-    "query": {
-      "type": "string",
-      "minLength": 1
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 20,
-      "default": 5
-    },
-    "filters": {
-      "type": "object",
-      "additionalProperties": true,
-      "default": {}
-    }
-  }
-}
-```
-
-**Example request:**
-```json
-{
-  "query": "laiminlyöntimaksu 9 §",
-  "limit": 3,
-  "filters": {}
-}
-```
-
----
-
-### `GET /api/v1/health`
-Checks the API and the database connection. No request body. For now it only reports that the API is up.
-
-**Example request:**
-```http
-GET /api/v1/health HTTP/1.1
-```
-
----
-
-### `DELETE /api/v1/chunks/{chunk_id}`
-Deletes one chunk by its id.
-
-**Path parameters (schema):**
-```json
-{
-  "type": "object",
-  "required": ["chunk_id"],
-  "properties": {
-    "chunk_id": {
-      "type": "string",
-      "format": "uuid"
-    }
-  }
-}
-```
-
-**Example request:**
-```http
-DELETE /api/v1/chunks/550e8400-e29b-41d4-a716-446655440000 HTTP/1.1
-```
-
----
-
-### `DELETE /api/v1/chunks?source={source}`
-Deletes every chunk from one source (`metadata.source`).
-
-**Query parameters (schema):**
-```json
-{
-  "type": "object",
-  "required": ["source"],
-  "properties": {
-    "source": {
-      "type": "string",
-      "minLength": 1
-    }
-  }
-}
-```
-
-**Example request:**
-```http
-DELETE /api/v1/chunks?source=Tilaajavastuulaki%201233%2F2006 HTTP/1.1
-```
+The model is told the statuses, check explanations, extracted values and the last 3 questions as data, never the text of a document. A question cannot change the result. A refusal by the model is answered with a fixed sentence, and a cut-off answer is not shown. Failed questions count towards the 20. The trace saves the question, searches, model calls with their cost, and the answer or the type of the error. The limit is held by a lock in one server process.
