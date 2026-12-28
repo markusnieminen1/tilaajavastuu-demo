@@ -16,9 +16,9 @@ class SearchUnavailable(Exception):
     pass
 
 
-def section_name(text: str | None) -> str | None:
+def section_name(text: str | int | None) -> str | None:
     """"5a", "§ 5 a" and "5 a §:n" all mean the section the chunks call "5 a §"."""
-    found = re.search(r"(\d+)\s*([a-z](?![a-zåäö]))?", (text or "").lower())
+    found = re.search(r"(\d+)\s*([a-z](?![a-zåäö]))?", str(text or "").lower())
     if not found:
         return None
     return " ".join(part for part in (*found.groups(), "§") if part)

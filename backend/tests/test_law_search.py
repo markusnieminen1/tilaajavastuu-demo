@@ -38,6 +38,8 @@ def test_keyword_hits_never_push_out_the_five_semantic_ones():
         ("laki", None),
         ("", None),
         (None, None),
+        # The tool's schema asks for text, but the API does not enforce it
+        (5, "5 §"),
     ],
 )
 def test_a_section_is_written_as_the_chunks_have_it(written, section):
