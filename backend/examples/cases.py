@@ -137,10 +137,6 @@ CASES = {
     ),
     "vaara_tiedosto": [*complete_uploads(), INVOICE],
     "vaara_antaja": complete_uploads(tax=WRONG_ISSUER_TAX),
-    "ote_ilman_merkintoja": complete_uploads(
-        trade_register=trade_register(
-            bankruptcy=None, liquidation=None, restructuring=None, removed=None
-        )
-    ),
+    "ote_ilman_merkintoja": complete_uploads(),
     "konkurssi_toisella_sivulla": complete_uploads(trade_register=trade_register(bankruptcy=True)),
 }

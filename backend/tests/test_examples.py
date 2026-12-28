@@ -1,7 +1,7 @@
 from pypdf import PdfReader
 
 from examples.cases import CASES
-from examples.generate import write_uploads
+from examples.generate import LEFT_OUT, write_uploads
 
 
 def read_text(path):
@@ -41,7 +41,8 @@ def test_entry_can_be_written_on_the_second_page(tmp_path):
 
 
 def test_unstated_entries_are_left_out(tmp_path):
-    write_uploads(CASES["ote_ilman_merkintoja"], tmp_path)
+    left_out = LEFT_OUT["ote_ilman_merkintoja"]
+    write_uploads(CASES["ote_ilman_merkintoja"], tmp_path, left_out=left_out)
 
     text = read_text(tmp_path / "kaupparekisteriote.pdf")
     assert "Konkurssi" not in text and "None" not in text

@@ -109,7 +109,7 @@ So a *verovelkatodistus* does not by itself mean there is debt.
 | Bankruptcy, liquidation or restructuring (**new**, our own check) | `unclear` |
 | Removed from the register | `failed` |
 
-PRH's extract is assumed to list only what has happened, so one that the model is sure says nothing about an entry has no such entry. An unsure reading is `unclear`. A page without text in any file stops a `passed`, because an entry could be on it.
+A real PRH extract mentions these entries only when they exist. The model is told this and answers no when the whole extract has none, and null only when it cannot tell, which is `unclear`. A page that draws something but has no text stops a `passed`, because an entry could be on it.
 
 ## Files
 

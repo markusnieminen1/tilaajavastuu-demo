@@ -7,7 +7,6 @@ from typing import NamedTuple
 from app.documents.schemas import (
     AccidentInsuranceCertificate,
     DocumentType,
-    Extracted,
     PensionInsuranceCertificate,
     RuleCheck,
     Status,
@@ -15,16 +14,8 @@ from app.documents.schemas import (
     TaxCertificateKind,
     TradeRegisterExtract,
 )
-from app.rules.common import (
-    LAW,
-    MIN_CONFIDENCE,
-    PASSED,
-    UNREADABLE,
-    read,
-    rule_check,
-    shown,
-)
-from app.rules.display import LABELS, display_value
+from app.rules.common import LAW, PASSED, UNREADABLE, read, rule_check, shown
+from app.rules.display import display_value
 
 
 ACCIDENT_SECTION = "5 a § 1 mom."
@@ -166,21 +157,8 @@ def judge_pension_insurance(
     return checks, "Vakuutus on otettu ja maksut on maksettu."
 
 
-def read_entry(field: Extracted[bool]) -> bool | None:
-    """An extract lists only what has happened, so being sure it says nothing means no entry."""
-    if field.confidence < MIN_CONFIDENCE:
-        return None
-    return bool(field.value)
-
-
-def shown_entry(name: str, field: Extracted[bool]) -> str:
-    if field.value is None and read_entry(field) is False:
-        return f"{LABELS[name]}: ei merkintää otteella."
-    return shown(name, field)
-
-
 def check_removal(extract: TradeRegisterExtract) -> RuleCheck:
-    removed = read_entry(extract.removed)
+    removed = read(extract.removed)
     if removed is None:
         outcome = UNREADABLE
     elif removed:
@@ -190,13 +168,13 @@ def check_removal(extract: TradeRegisterExtract) -> RuleCheck:
     return rule_check(
         "Yritystä ei ole poistettu kaupparekisteristä",
         outcome,
-        shown_entry("removed", extract.removed),
+        shown("removed", extract.removed),
         f"{LAW}, {REGISTER_SECTION}",
     )
 
 
 def check_proceeding(extract: TradeRegisterExtract, name: str, label: str) -> RuleCheck:
-    entered = read_entry(getattr(extract, name))
+    entered = read(getattr(extract, name))
     if entered is None:
         outcome = UNREADABLE
     elif entered:
@@ -204,7 +182,7 @@ def check_proceeding(extract: TradeRegisterExtract, name: str, label: str) -> Ru
         outcome = Status.UNCLEAR, reason
     else:
         outcome = PASSED
-    return rule_check(label, outcome, shown_entry(name, getattr(extract, name)))
+    return rule_check(label, outcome, shown(name, getattr(extract, name)))
 
 
 def judge_trade_register(extract: TradeRegisterExtract, check_date: date) -> Content:
