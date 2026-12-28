@@ -77,6 +77,19 @@ def test_main_runs_everything(repo, event, base_branch):
     assert scopes(repo, event, base_branch, "") == (True, True, True, True)
 
 
+def test_push_to_main_publishes_only_the_changed_sides(repo):
+    before = git(repo, "rev-parse", "HEAD")
+    commit(repo, "backend/app.py")
+    commit(repo, "rag/app.py")
+
+    assert scopes(repo, "push", "", before) == (True, True, False, True)
+
+
+@pytest.mark.parametrize("before", ["0" * 40, "1" * 40])
+def test_push_without_a_known_earlier_commit_runs_everything(repo, before):
+    assert scopes(repo, "push", "", before) == (True, True, True, True)
+
+
 def test_commits_stay_in_the_temporary_repository(repo, tmp_path_factory, monkeypatch):
     other = tmp_path_factory.mktemp("other")
     git(other, "init", "-q")

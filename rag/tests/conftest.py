@@ -59,7 +59,7 @@ def database(monkeypatch):
                 unavailable("PostgreSQL has no pgvector: use the pgvector/pgvector:pg17 image")
             connection.execute(text(f"CREATE DATABASE {name}"))
     except OperationalError:
-        unavailable("PostgreSQL is not running: docker compose up -d db")
+        unavailable("PostgreSQL is not running: docker compose -f local/docker-compose.yml up -d db")
 
     url = make_url(database_url()).set(database=name).render_as_string(hide_password=False)
     monkeypatch.setenv("RAG_DATABASE_URL", url)
