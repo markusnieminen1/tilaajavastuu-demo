@@ -49,13 +49,13 @@ The sections were checked against Finlex's English translation, which covers ame
 5. UI
 6. CD once hosting is chosen, and final polish
 
-**Progress:** phase 1 is done, and phase 2 for the first group of documents. Of phase 3, extraction and CI are done; loading the law is not. Of phase 4, the check graph and the eval are built, and all eight example cases passed against the real model; the main agent's answer is not built. Phase 5 works from upload to result.
+**Progress:** phase 1 is done, and phase 2 for the first group of documents. Phase 3 is done: extraction, CI and the law loaded into its own search service (`rag/`). Of phase 4, the check graph and the eval are built, and all eight example cases passed against the real model; questions about the law are answered with cited sources; the draft request is not built. Phase 5 works from upload to result.
 
 If time runs out, drop the second group of documents first, then the vision model.
 
 ## Open points
 
 - [x] Tax debt: the law asks for a certificate of the amount owed, but mentions a payment agreement only for pension premiums. Is handing it to a human enough? **Decided:** any tax debt is `unclear` and goes to a human.
-- [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application. **Extraction:** Claude Opus 5.6. Embeddings are open.
+- [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application. **Extraction:** Claude Opus 5.6. **Embeddings:** Qwen3-Embedding-4B through Featherless.
 - [ ] Hosting and Terraform
 - [ ] Upload size limit and how long documents are kept. **Decided:** at most 10 files of 5 MB and 10 pages each. The PDFs are not saved; the values read from them are kept in the trace, for how long is open.

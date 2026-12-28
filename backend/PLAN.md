@@ -52,7 +52,7 @@ The sections come from Finlex's English translation (up to 70/2017). According t
 
 ## Law and guidance
 
-- A script splits the law and guidance by section (§) and loads them through the RAG API.
+- A script in `rag/loader/` splits the law by section (§) and loads it through the RAG API. Only the Act is loaded so far; a new source is one new module.
 - Each rule names its section, so the legal basis is looked up directly. Search is used for follow-up questions.
 - Answers use only the saved run and the retrieved sections, and cite them. If they don't cover the question, the answer says so. A question never changes the result.
 - Uploaded certificates are never chunked or added to the search.
