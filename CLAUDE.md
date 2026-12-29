@@ -23,6 +23,11 @@ Tests are part of development, not something added afterwards.
 - Never weaken or skip a test to make it pass.
 - Always point out missing tests in a review.
 
+## Documentation
+
+- After a change, update the docs it affects in the same commit: the READMEs, the plans and `backend/DOCUMENTS.md`.
+- Describe what the code does now, and remove what is no longer true.
+
 ## Code style
 
 Code should read as if one person wrote it for another.

@@ -28,6 +28,7 @@ class Citation(BaseModel):
     subsection: str | None
     title: str | None
     source_url: str | None
+    content: str
 
 
 class Citations(BaseModel):

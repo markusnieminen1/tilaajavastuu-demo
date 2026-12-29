@@ -67,7 +67,7 @@ npm run dev
 
 Try it with the made-up documents in `backend/examples/pdf/`, one folder per case. Each file read costs API usage. The documents are dated 1 December 2026, so from 2 March 2027 they are too old to pass.
 
-Tests: `uv run python -m pytest` in `backend/` and `npm test` in `frontend/`.
+Tests: `uv run python -m pytest` in `backend/` and in `rag/`, and `npm test` in `frontend/`.
 
 ## CI
 

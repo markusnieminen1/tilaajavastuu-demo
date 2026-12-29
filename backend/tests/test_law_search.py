@@ -1,8 +1,16 @@
 import httpx
 import pytest
 
-from app.law_search import MAX_CHUNKS, MAX_QUERY, SearchUnavailable, merge, section_name
-from fakes import FakeRag, chunk
+from app.law_search import (
+    ALLOWED_SOURCES,
+    MAX_CHUNKS,
+    MAX_QUERY,
+    SearchUnavailable,
+    merge,
+    section_name,
+)
+from evals.chat import law_chunks
+from fakes import ACT, FakeRag, chunk
 
 
 def ids(chunks):
@@ -46,21 +54,26 @@ def test_a_section_is_written_as_the_chunks_have_it(written, section):
     assert section_name(written) == section
 
 
-def test_both_searches_get_the_query_and_the_section_filter():
+def test_both_searches_get_the_query_and_the_filters():
     rag = FakeRag()
 
     rag.law_search().search("sakko", "9 §")
 
-    body = {"query": "sakko", "filters": {"section": "9 §"}}
+    body = {"query": "sakko", "filters": {"source": [ACT], "section": "9 §"}}
     assert rag.requests == [("semantic", body | {"limit": 5}), ("keyword", body | {"limit": 8})]
 
 
-def test_without_a_section_there_is_no_filter():
+def test_without_a_section_only_the_sources_are_filtered():
     rag = FakeRag()
 
     rag.law_search().search("sakko")
 
-    assert rag.requests[0][1] == {"query": "sakko", "limit": 5}
+    body = {"query": "sakko", "filters": {"source": [ACT]}}
+    assert rag.requests == [("semantic", body | {"limit": 5}), ("keyword", body | {"limit": 8})]
+
+
+def test_the_allowed_source_is_named_as_the_loader_names_it():
+    assert {chunk["metadata"]["source"] for chunk in law_chunks()} == set(ALLOWED_SOURCES)
 
 
 def test_a_long_query_is_cut_to_what_the_service_takes():

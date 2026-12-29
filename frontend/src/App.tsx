@@ -41,10 +41,10 @@ export function App() {
     <>
       <Box h={4} bg="green" />
       <Container size="sm" py="xl">
-        <Title order={1}>Tilaajavastuu</Title>
+        <Title order={1} size={run ? 'h2' : 'h1'}>Tilaajavastuu</Title>
         {!run && (
-          <Stack gap="xs" mt="xs">
-            <Text>
+          <Stack gap="xs" mt="sm">
+            <Text size="xl" lh="sm">
               Demo tarkistaa alihankkijan asiakirjoista neljä tilaajavastuulain vaatimusta.
               Näet, mikä on kunnossa, mikä ei ole ja mikä sinun pitää tarkistaa itse.
             </Text>

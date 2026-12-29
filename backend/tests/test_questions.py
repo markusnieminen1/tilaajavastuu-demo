@@ -318,6 +318,15 @@ def test_an_empty_search_says_so(chat_client, run_id, claude, rag):
     assert answer["sources"] == []
 
 
+def test_the_model_cannot_choose_the_sources(chat_client, run_id, claude, rag):
+    inputs = {"query": "sakko", "source": "Muu", "filters": {"source": "Muu"}}
+    claude.answers = [message(search_call(**inputs)), message(text("Ok."))]
+
+    answer_to(chat_client, run_id)
+
+    assert [body["filters"] for _, body in rag.requests] == [{"source": [ACT]}] * 2
+
+
 @pytest.mark.parametrize("inputs", [{"query": "  "}, {"query": 5}, {"section": "5 §"}])
 def test_a_search_without_words_is_not_sent(chat_client, run_id, claude, rag, inputs):
     claude.answers = [message(search_call(**inputs)), message(text("Ok."))]
