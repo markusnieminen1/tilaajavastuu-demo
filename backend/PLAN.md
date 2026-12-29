@@ -26,9 +26,9 @@ upload → classify → read → extract → check rules → save result → que
 | `GET /api/v1/runs/{id}` | Result |
 | `GET /api/v1/runs/{id}/trace` | What happened in the run |
 | `POST /api/v1/runs/{id}/questions` | Follow-up question |
-| `POST /api/v1/runs/{id}/decisions` | A person's decision on an unclear requirement |
+| `POST /api/v1/runs/{id}/decisions` | A person's decision on an unclear requirement (not built) |
 
-The result also lists rejected files, which the UI does not show yet. Field names need mapping: the backend has `source_file`, the UI `sourceFile`. The result matches `CheckResult` in the frontend's `checkResult.ts`, so the mock can be swapped out without changing the views. Events are `step`, `requirement`, `finished` and `failed`, sent when the work really happens. The steps are the three the UI already shows: read, extract, check.
+The result also lists rejected files. Its JSON is camelCase and matches `CheckResult` in the frontend's `checkResult.ts`. Events are `step`, `requirement`, `finished` and `failed`, sent when the work really happens. The steps are the three the UI already shows: read, extract, check.
 
 ## Rules
 
@@ -72,7 +72,7 @@ Each run saves enough to show why it ended in its verdict:
 - **Steps:** name, times, status, error
 - **Model calls:** model, prompt version, output, tokens, estimated cost
 - **Results:** extracted fields with confidence, rule inputs and results, sources used
-- **Afterwards:** questions, answers and human decisions
+- **Afterwards:** questions and answers, and human decisions once they are built
 
 **Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Saved so far: the code version, each file's hash, the steps, each model call with its output and tokens, each result, and the type of an error.
 
