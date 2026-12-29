@@ -8,6 +8,8 @@ import httpx
 # Semantic search finds the right section far more often, so keyword hits only add to its results
 LIMITS = {"semantic": 5, "keyword": 8}
 MAX_CHUNKS = 8
+# Set by code, never by the model. The names are those of the loaders in rag/loader/
+ALLOWED_SOURCES = ["Tilaajavastuulaki 1233/2006"]
 # The longest query the service takes
 MAX_QUERY = 1000
 
@@ -39,9 +41,10 @@ class LawSearch:
 
     def search(self, query: str, section: str | None = None) -> tuple[list[dict], list[str]]:
         """Returns the chunks and the searches that failed. One that works is enough."""
-        body = {"query": query[:MAX_QUERY]}
+        filters = {"source": ALLOWED_SOURCES}
         if section:
-            body["filters"] = {"section": section}
+            filters["section"] = section
+        body = {"query": query[:MAX_QUERY], "filters": filters}
         rankings, failed = [], []
         for kind, limit in LIMITS.items():
             try:
