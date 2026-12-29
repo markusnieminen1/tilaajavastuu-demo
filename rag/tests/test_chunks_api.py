@@ -112,9 +112,9 @@ def test_deleting_without_a_source_deletes_nothing(client, engine, params):
     assert rows(engine) == 1
 
 
-def citation(source=LAW, **values):
+def citation(content, source=LAW, **values):
     empty = dict.fromkeys(["section", "subsection", "title", "source_url"])
-    return {"source": source, **empty, **values}
+    return {"source": source, **empty, **values, "content": content}
 
 
 def list_citations(client, **params):
@@ -145,10 +145,10 @@ def test_citations_of_one_source_are_unique_and_in_the_order_of_the_law(client):
     client.post("/api/v1/chunks", json=[*chunks, chunk("b", source="Ohje")])
 
     assert list_citations(client, source=LAW) == [
-        citation(**wanted[3]),
-        citation(**wanted[2]),
-        citation(**wanted[1]),
-        citation(**wanted[0]),
+        citation("a", **wanted[3]),
+        citation("a", **wanted[2]),
+        citation("a", **wanted[1]),
+        citation("a", **wanted[0]),
     ]
 
 
@@ -156,7 +156,13 @@ def test_citations_of_one_source_are_unique_and_in_the_order_of_the_law(client):
 def test_citations_without_a_source_cover_all_sources(client, params):
     client.post("/api/v1/chunks", json=[chunk("a"), chunk("b", source="Ohje")])
 
-    assert list_citations(client, **params) == [citation("Ohje"), citation()]
+    assert list_citations(client, **params) == [citation("b", "Ohje"), citation("a")]
+
+
+def test_different_texts_with_the_same_metadata_are_all_listed(client):
+    client.post("/api/v1/chunks", json=[chunk("b"), chunk("a")])
+
+    assert list_citations(client) == [citation("a"), citation("b")]
 
 
 def test_citations_of_an_unknown_source(client):

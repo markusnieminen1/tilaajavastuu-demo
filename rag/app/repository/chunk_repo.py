@@ -88,17 +88,18 @@ class ChunkRepo:
         where = " WHERE metadata ->> 'source' = :source" if source else ""
         # By the leading number first, so that 9 § comes before 10 §.
         query = text(
-            "SELECT source, section, subsection, title, source_url FROM ("
+            "SELECT source, section, subsection, title, source_url, content FROM ("
             "SELECT DISTINCT metadata ->> 'source' AS source,"
             " metadata ->> 'section' AS section,"
             " metadata ->> 'subsection' AS subsection,"
             " metadata ->> 'title' AS title,"
-            " metadata ->> 'source_url' AS source_url"
+            " metadata ->> 'source_url' AS source_url,"
+            " content"
             f" FROM rag.chunks{where}) AS cited"
             " ORDER BY source,"
             " CAST(substring(section FROM '^[0-9]+') AS numeric), section,"
             " CAST(substring(subsection FROM '^[0-9]+') AS numeric), subsection,"
-            " title, source_url LIMIT :limit"
+            " title, source_url, content LIMIT :limit"
         )
         return self._rows(query, {"source": source, "limit": MAX_LISTED})
 
