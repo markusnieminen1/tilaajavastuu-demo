@@ -13,6 +13,8 @@ This covers the landing page. The check view is described under [Check view](#ch
 
 The page reads like a filled-in inspection record.
 
+- Headings are in Zilla Slab, a slab serif that recalls typewritten forms. Everything else is in Source Sans 3. Both are open fonts (OFL) served with the page.
+- The title is large on the landing page and no larger than the verdict in the check view.
 - Thin rules separate things. No boxes, cards or badges, and every corner is square.
 - One way to draw attention: a bar in the left margin.
 - A status is a mark and a word, so it can be read without colour: check for passed, red cross for failed, question mark for unclear, dash for not checked.
@@ -28,7 +30,8 @@ One page with the upload field.
  Demo tarkistaa alihankkijan asiakirjoista ...
  ───────────────────────────────────────────
  Lisää nämä asiakirjat, ...
-  • four document names
+ ───────────────────────────────────────────
+ four document names, one per ruled row
  ═══════════════════════════════════════════
  [ Valitse tiedostot ] tai pudota ne tähän
  Enintään 4 PDF-tiedostoa, ...
@@ -40,7 +43,7 @@ One page with the upload field.
 
 - Uploaded documents are assumed to be for a contract the act covers, so the page asks nothing about the contract.
 - A short description under the title says what the demo checks and what it does not. It is hidden in the check view, which has its own note.
-- The four wanted documents are listed by name, with the three-month age limit.
+- The four wanted documents are listed by name in ruled rows, with the three-month age limit.
 - A small disclaimer directly under the upload field asks for made-up documents only.
 - A PDF upload field between two rules, with a button. A rejected file shows a message with a bar under it.
 - Each chosen file is a ruled row with a **Poista** link.

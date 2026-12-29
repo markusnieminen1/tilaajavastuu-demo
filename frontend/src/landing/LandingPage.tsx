@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Box, Button, List, Text } from '@mantine/core'
 import { FileUpload } from './FileUpload'
+import classes from './LandingPage.module.css'
 
 const wantedDocuments = [
   'Todistus työtapaturma- ja ammattitautivakuutuksesta',
@@ -21,7 +22,7 @@ export function LandingPage({ initialFiles, refusals, onCheck }: LandingPageProp
   return (
     <Box py="xl">
       <Text>Lisää nämä asiakirjat, kukin omana tiedostonaan. Ne saavat olla enintään kolme kuukautta vanhoja.</Text>
-      <List my="sm">
+      <List role="list" listStyleType="none" mt="md" mb="xl" className={classes.documents}>
         {wantedDocuments.map((name) => <List.Item key={name}>{name}</List.Item>)}
       </List>
       <FileUpload files={files} refusals={refusals} onChange={setFiles} />
