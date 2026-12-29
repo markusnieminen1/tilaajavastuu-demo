@@ -42,9 +42,24 @@ def answer_invalid_request(request: Request, error: RequestValidationError) -> J
     return JSONResponse({"detail": detail}, status_code=422)
 
 
+DESCRIPTION = """
+Searches the Finnish Contractor's Liability Act (1233/2006), split into chunks by subsection.
+
+1. Press **Authorize** and paste the `RAG_API_TOKEN`, without the word Bearer.
+2. `GET /api/v1/chunks/sources` and `GET /api/v1/chunks/citations` show what can be searched.
+3. `POST /api/v1/search/semantic` or `/keyword` searches. The examples there show the filters.
+
+Without the right token the answer is `401`.
+"""
+
 # Only gives the docs their Authorize button, the middleware below does the checking.
 bearer = Depends(HTTPBearer(auto_error=False))
-app = FastAPI(title="tilaajavastuu-rag", lifespan=lifespan, dependencies=[bearer])
+app = FastAPI(
+    title="tilaajavastuu-rag",
+    description=DESCRIPTION,
+    lifespan=lifespan,
+    dependencies=[bearer],
+)
 app.include_router(router)
 app.add_exception_handler(RequestValidationError, answer_invalid_request)
 app.add_exception_handler(EmbeddingError, answer_embedding_error)

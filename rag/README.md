@@ -51,7 +51,7 @@ Under `/api/v1`. The request schemas are [below](#request-schemas).
 | `GET /health` | `{"status": "ok"}`, `503` if the database or its tables are missing |
 
 - A search takes `query`, `limit` (1–20, default 5) and `filters`.
-- `filters` is `{key: value}` or `{key: [values]}` on the metadata. Every key must match, and a list matches any of its values. The type counts: `2006` is not `"2006"`.
+- `filters` limits a search by metadata, see [Filters](#filters).
 - If the embedding provider fails, the answer is `503` and nothing of the request is saved.
 - The score is the cosine similarity in semantic search and PostgreSQL's `ts_rank` in keyword search, so the two can't be compared.
 - A keyword search matches chunks with any of the words. PostgreSQL's Finnish stemmer misses some inflected forms (`selvitys` does not find `selvitykset`), which semantic search does not.
@@ -61,6 +61,32 @@ Under `/api/v1`. The request schemas are [below](#request-schemas).
 Every route except the Swagger docs (`/docs`, `/openapi.json`) needs `Authorization: Bearer <RAG_API_TOKEN>`, and answers `401` without it. Requests from the service's own machine need none: the loader and the health check run inside its container. A request from outside the container is not from the same machine, even on the same server. The backend sends the token from the same `.env`. Without a token set, only the same machine gets in.
 
 The web server of [deploy/](../deploy/README.md) forwards `/rag/` here and asks for the site password on the docs. The local one does not forward: the docs are at http://127.0.0.1:8001/docs. To call a route from them, paste the token into **Authorize**.
+
+### Filters
+
+`filters` limits either search to chunks whose metadata matches. Without it everything is searched.
+
+| Filter | Finds |
+|---|---|
+| `{"source": "Tilaajavastuulaki 1233/2006"}` | Chunks of the Act |
+| `{"section": ["5 §", "5 a §"]}` | Chunks of either section |
+| `{"section": "9 §", "subsection": "2 mom."}` | One subsection: every key must match |
+
+- A value must be exactly the same, spaces and `§` included. The type counts too: `2006` is not `"2006"`.
+- An unknown key or value is no error, it finds nothing. So does an empty list.
+- At most 20 keys.
+- The Act has the keys `source`, `section`, `subsection` (only in sections with several), `title`, `source_url`, `type`, `language` and `version`. Any other key given when adding a chunk works too.
+- `GET /chunks/sources` and `GET /chunks/citations` list the values in use.
+
+On the server, with the token:
+
+```bash
+curl -s https://<server>/rag/api/v1/search/keyword \
+  -H "Authorization: Bearer $RAG_API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"query": "laiminlyöntimaksu", "limit": 3, "filters": {"section": "9 §"}}'
+```
+
+The Swagger docs have the same examples ready to run.
 
 ### Request schemas
 

@@ -8,7 +8,12 @@ from app.schemas.response import Health
 router = APIRouter()
 
 
-@router.get("/health")
+@router.get(
+    "/health",
+    tags=["health"],
+    summary="Check the service and its database",
+    responses={503: {"description": "The database or its tables are missing"}},
+)
 def health(repo: ChunkRepo = Depends(get_repo)) -> Health:
     try:
         repo.ping()
