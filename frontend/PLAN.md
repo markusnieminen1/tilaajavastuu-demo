@@ -43,7 +43,7 @@ One page with the upload field.
 
 - Uploaded documents are assumed to be for a contract the act covers, so the page asks nothing about the contract.
 - A short description under the title says what the demo checks and what it does not. It is hidden in the check view, which has its own note.
-- The four wanted documents are listed by name in ruled rows, with the three-month age limit.
+- The four wanted documents are listed by name in ruled rows, with the three-month age limit. All but the trade register extract have a small line saying that they are an alpha version, tested only with made-up documents.
 - A small disclaimer directly under the upload field asks for made-up documents only.
 - A PDF upload field between two rules, with a button. A rejected file shows a message with a bar under it.
 - Each chosen file is a ruled row with a **Poista** link.

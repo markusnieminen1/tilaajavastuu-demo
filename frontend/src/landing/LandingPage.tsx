@@ -4,10 +4,10 @@ import { FileUpload } from './FileUpload'
 import classes from './LandingPage.module.css'
 
 const wantedDocuments = [
-  'Todistus työtapaturma- ja ammattitautivakuutuksesta',
-  'Todistus verojen maksamisesta tai verovelkatodistus',
-  'Todistus työeläkevakuutuksesta',
-  'Kaupparekisteriote',
+  { name: 'Todistus työtapaturma- ja ammattitautivakuutuksesta', isAlpha: true },
+  { name: 'Todistus verojen maksamisesta tai verovelkatodistus', isAlpha: true },
+  { name: 'Todistus työeläkevakuutuksesta', isAlpha: true },
+  { name: 'Kaupparekisteriote', isAlpha: false },
 ]
 
 type LandingPageProps = {
@@ -23,7 +23,14 @@ export function LandingPage({ initialFiles, refusals, onCheck }: LandingPageProp
     <Box py="xl">
       <Text>Lisää nämä asiakirjat, kukin omana tiedostonaan. Ne saavat olla enintään kolme kuukautta vanhoja.</Text>
       <List role="list" listStyleType="none" mt="md" mb="xl" className={classes.documents}>
-        {wantedDocuments.map((name) => <List.Item key={name}>{name}</List.Item>)}
+        {wantedDocuments.map(({ name, isAlpha }) => (
+          <List.Item key={name}>
+            {name}
+            {isAlpha && (
+              <Text size="sm" c="gray.7">Alfaversio: testattu vain keksityillä asiakirjoilla.</Text>
+            )}
+          </List.Item>
+        ))}
       </List>
       <FileUpload files={files} refusals={refusals} onChange={setFiles} />
       <Button mt="lg" disabled={files.length === 0} onClick={() => onCheck(files)}>
