@@ -1,7 +1,7 @@
 """Runs the example PDFs through the real model: uv run python -m evals.run [case ...]
 
-Costs money. Each different document is read once, however many cases hold it. A second model
-then reads the PDF itself, and the two readings are compared.
+Costs money. Each different document is read once by each model, however many cases hold it.
+The second model reads the PDF itself, and the two readings are compared.
 """
 
 import sys
@@ -18,7 +18,7 @@ from app.llm.claude import ClaudeReader, ClaudeVerifier
 from app.rules.check import check_uploads, get_verdict
 from app.rules.common import MIN_CONFIDENCE
 from app.rules.gate import refused_files
-from app.rules.legitimacy import normalize
+from app.rules.second_reading import is_same
 from examples.cases import CASES, CHECK_DATE
 from examples.generate import OUTPUT_DIR
 
@@ -42,14 +42,14 @@ class CachingReader:
         return [call for _, call in [*self.extractions.values(), *self.checks.values()]]
 
 
-def run_case(reader, case: str) -> RunResult | list[RejectedFile]:
+def run_case(reader, verifier, case: str) -> RunResult | list[RejectedFile]:
     """The result of the run, or the files the upload is refused for."""
     files = {u.file: (OUTPUT_DIR / case / u.file).read_bytes() for u in CASES[case]}
     checks = checks_of(classify_files(reader, files))
     if refused := refused_files(checks):
         return refused
     events = {}
-    graph = build_graph(reader, events.__setitem__)
+    graph = build_graph(reader, verifier, events.__setitem__)
     graph.invoke({"files": files, "checks": checks, "check_date": CHECK_DATE})
     return RunResult.model_validate(events["finished"])
 
@@ -88,12 +88,6 @@ def fields(upload: Upload) -> dict:
     if upload.certificate:
         read |= dict(upload.certificate)
     return read
-
-
-def is_same(expected, actual) -> bool:
-    if isinstance(expected, str) and isinstance(actual, str):
-        return normalize(expected) == normalize(actual)
-    return expected == actual
 
 
 def compare_fields(truth: Upload, read: Upload) -> list[tuple]:
@@ -167,7 +161,7 @@ def main(cases: list[str]) -> None:
     verifier = CachingReader(ClaudeVerifier(client))
     compared, failed = [], 0
     for case in cases:
-        result = run_case(reader, case)
+        result = run_case(reader, verifier, case)
         mismatches = result_mismatches(case, result)
         failed += bool(mismatches)
         print(f"{'FAIL' if mismatches else 'ok  '} {case}")

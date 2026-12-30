@@ -13,6 +13,7 @@ from app.documents.schemas import (
 from app.rules.common import LAW, PASSED, judge_certificate, read, rule_check, shown
 from app.rules.legitimacy import Legitimacy, judge_file
 from app.rules.requirements import REQUIREMENTS, Requirement
+from app.rules.second_reading import check_second_reading
 
 def claimed_types(upload: Upload) -> set[DocumentType]:
     certificate_type = upload.certificate.document_type if upload.certificate else None
@@ -57,6 +58,15 @@ def check_pages(upload: Upload) -> RuleCheck:
     return rule_check("Kaikki sivut voitiin lukea", outcome, explanation)
 
 
+def check_reading(upload: Upload) -> list[RuleCheck]:
+    checks = []
+    if upload.pages_without_text:
+        checks.append(check_pages(upload))
+    if upload.second_reading:
+        checks.append(check_second_reading(upload.certificate, upload.second_reading))
+    return checks
+
+
 def judge_accepted(
     requirement: Requirement, upload: Upload | None, check_date: date
 ) -> tuple[Status, str, list[RuleCheck]]:
@@ -64,13 +74,11 @@ def judge_accepted(
     if upload is None:
         return found.status, found.reason, [found]
     status, reason, checks = judge_certificate(upload.certificate, check_date, requirement.judge)
-    checks = [found, check_issuer(upload), *checks]
-    if upload.pages_without_text:
-        pages = check_pages(upload)
-        checks.append(pages)
-        if status == Status.PASSED:
-            status, reason = pages.status, pages.reason
-    return status, reason, checks
+    reading = check_reading(upload)
+    doubt = next((check for check in reading if check.status != Status.PASSED), None)
+    if doubt and status == Status.PASSED:
+        status, reason = doubt.status, doubt.reason
+    return status, reason, [found, check_issuer(upload), *checks, *reading]
 
 
 def check_requirement(

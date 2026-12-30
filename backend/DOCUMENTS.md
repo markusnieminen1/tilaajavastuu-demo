@@ -11,9 +11,10 @@ What each verdict needs from the uploaded files. The rules in `app/rules/` follo
 | Rules per document | `app/rules/requirements.py` |
 | Date, age and confidence (limit 0.8, a placeholder) | `app/rules/common.py` |
 | Y-tunnus check, verdict | `app/rules/check.py` |
+| Comparing the two readings | `app/rules/second_reading.py` |
 | Example files | `examples/cases.py` |
 
-The two subagents are in `app/llm/claude.py`.
+The subagents are in `app/llm/claude.py`.
 
 The law is assumed to apply to the contract: the 4 § limits are not checked.
 
@@ -28,7 +29,7 @@ The verdict covers only the uploaded documents: a requirement without one is `no
 
 ## Refusing an upload
 
-The upload may hold only the four documents, at most one of each. Before a run exists, a checker subagent judges what each file is and who issued it, and **code** decides. The extractor subagent reads the values in the run. Neither has tools, and document text is data to both.
+The upload may hold only the four documents, at most one of each. Before a run exists, a checker subagent judges what each file is and who issued it, and **code** decides. The extractor subagent reads the values from the text in the run, and the verifier, another model, from the PDF itself. None has tools, and document text is data to all.
 
 | Found | Result |
 |---|---|
@@ -56,7 +57,7 @@ Example documents stay made up: invented insurers added to the lists for the dem
 
 ## Explanations
 
-Each requirement lists its checks in this order: document found, issuer, date, age (7 §), Y-tunnus, the content rules, then any doubtful file and Y-tunnus mismatch. Code writes each explanation from the extracted values. The first check from date to content that does not pass decides the status, so a later check can pass while the requirement fails. Only checks of what the law asks for name a section.
+Each requirement lists its checks in this order: document found, issuer, date, age (7 §), Y-tunnus, the content rules, unread pages, the second reading, then any doubtful file and Y-tunnus mismatch. Code writes each explanation from the extracted values. The first check from date to content that does not pass decides the status, so a later check can pass while the requirement fails. Only checks of what the law asks for name a section.
 
 ## For every accepted document
 
@@ -68,6 +69,7 @@ Needed: document type, company name, Y-tunnus, issue date, each with a confidenc
 | Date unreadable or in the future | `unclear` |
 | Over 3 months old (7 §) | `failed` |
 | Y-tunnus unreadable | `unclear` |
+| The two models read any field differently (our own check) | a `passed` becomes `unclear` |
 | Y-tunnus not exactly the same in all documents (our own check) | `failed` |
 | Company name not exactly the same in all documents (our own check) | warning, no status changes |
 

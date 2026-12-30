@@ -23,7 +23,7 @@ uv run python -m evals.run         # example PDFs through the real model, costs 
 
 The compose file is in `local/` and also starts the whole app, see the [root README](../README.md). Run Python as a module (`-m`) so that `app` is found. The server reads the `.env` of the repo root and then `backend/.env` when it starts. The environment wins over both, and the root file over the backend one. `ANTHROPIC_API_KEY` is needed, `DATABASE_URL` overrides the local database and `RAG_URL` the address of the law search (`http://127.0.0.1:8001`). Don't copy over an `.env` that already holds your key.
 
-The tests call no model and need no key. The eval takes case names (`uv run python -m evals.run vaara_antaja`); without them it runs all of them. A second model (Claude Sonnet 5.6) also reads each PDF itself, without seeing the first answers, and the eval lists where the two disagree. Only the comparison with the true data decides the exit code.
+The tests call no model and need no key. The eval takes case names (`uv run python -m evals.run vaara_antaja`); without them it runs all of them. The second reader (Claude Sonnet 5.6) runs as in the app, and the eval also lists where the two readings disagree. Only the comparison with the true data decides the exit code, but a disagreement can change a result and so fail a case.
 
 ## Structure
 

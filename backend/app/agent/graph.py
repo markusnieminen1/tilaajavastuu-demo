@@ -1,4 +1,4 @@
-"""read -> extract each file -> check. The checker has already answered at upload.
+"""read -> extract and verify each file -> check. The checker has already answered at upload.
 
 The edges are fixed, so a model can neither skip the check nor change it.
 """
@@ -24,6 +24,7 @@ class State(TypedDict):
     texts: dict[str, str]
     unread_pages: dict[str, list[int]]
     certificates: Annotated[dict, or_]
+    second_readings: Annotated[dict, or_]
     calls: Annotated[list[ModelCall], add]
     checks: dict
 
@@ -32,7 +33,7 @@ def record_call(record: Callable[[str, dict], None], file: str, role: str, call:
     record("model_call", {"file": file, "role": role} | call.model_dump())
 
 
-def build_graph(reader, record: Callable[[str, dict], None]):
+def build_graph(reader, verifier, record: Callable[[str, dict], None]):
     def read(state: State):
         texts, unread_pages = {}, {}
         for name, content in state["files"].items():
@@ -48,8 +49,17 @@ def build_graph(reader, record: Callable[[str, dict], None]):
         record_call(record, task["file"], "extractor", call)
         return {"certificates": {task["file"]: extraction.certificate}, "calls": [call]}
 
+    def verify(task: dict):
+        extraction, call = verifier.extract(task["content"])
+        record_call(record, task["file"], "verifier", call)
+        return {"second_readings": {task["file"]: extraction}, "calls": [call]}
+
     def fan_out(state: State):
-        return [Send("extract", {"file": name, "text": text}) for name, text in state["texts"].items()]
+        texts, files = state["texts"].items(), state["files"].items()
+        return [
+            *(Send("extract", {"file": name, "text": text}) for name, text in texts),
+            *(Send("verify", {"file": name, "content": content}) for name, content in files),
+        ]
 
     def check(state: State):
         record("step", {"completedSteps": 2})
@@ -59,6 +69,7 @@ def build_graph(reader, record: Callable[[str, dict], None]):
                 check=state["checks"][name],
                 certificate=state["certificates"][name],
                 pages_without_text=state["unread_pages"][name],
+                second_reading=state["second_readings"][name],
             )
             for name in state["files"]
         ]
@@ -71,9 +82,10 @@ def build_graph(reader, record: Callable[[str, dict], None]):
     graph = StateGraph(State)
     graph.add_node("read", read)
     graph.add_node("extract", extract)
+    graph.add_node("verify", verify)
     graph.add_node("check", check)
     graph.add_edge(START, "read")
-    graph.add_conditional_edges("read", fan_out, ["extract"])
-    graph.add_edge("extract", "check")
+    graph.add_conditional_edges("read", fan_out, ["extract", "verify"])
+    graph.add_edge(["extract", "verify"], "check")
     graph.add_edge("check", END)
     return graph.compile()

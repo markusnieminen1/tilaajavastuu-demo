@@ -112,6 +112,8 @@ class Upload(BaseModel):
         | None
     )
     pages_without_text: list[int] = []
+    # None when no second model has read the file
+    second_reading: Extraction | None = None
 
 
 class Status(StrEnum):

@@ -12,6 +12,7 @@ FAILURE_MESSAGE = "Tarkistus keskeytyi virheeseen. Yritä uudelleen."
 def run_check(
     store,
     reader,
+    verifier,
     run_id: UUID,
     files: dict[str, bytes],
     answers: dict[str, Answer],
@@ -27,7 +28,7 @@ def run_check(
             "check_date": check_date,
             "calls": [call for _, call in answers.values()],
         }
-        build_graph(reader, record).invoke(state)
+        build_graph(reader, verifier, record).invoke(state)
     # Whatever fails, the run has to end without a verdict.
     except Exception as error:
         logging.getLogger("uvicorn.error").exception("run %s failed", run_id)
