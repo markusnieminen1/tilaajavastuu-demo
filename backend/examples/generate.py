@@ -9,6 +9,7 @@ from reportlab.pdfgen.canvas import Canvas
 from app.rules.display import LABELS
 from app.documents.schemas import DocumentType, TaxCertificateKind, Upload
 from examples.cases import CASES
+from examples.extract import EXTRACTS, Extract, write_extract
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "pdf"
 
@@ -100,14 +101,22 @@ def write_pdf(
 
 
 def write_uploads(
-    uploads: list[Upload], directory: Path, moved: str | None = None, left_out: tuple[str, ...] = ()
+    uploads: list[Upload],
+    directory: Path,
+    moved: str | None = None,
+    left_out: tuple[str, ...] = (),
+    extract: Extract | None = None,
 ) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     for upload in uploads:
-        write_pdf(directory / upload.file, upload, moved, left_out)
+        path = directory / upload.file
+        if extract and upload.check.document_type.value == DocumentType.TRADE_REGISTER:
+            write_extract(path, upload, extract, draw_watermark)
+        else:
+            write_pdf(path, upload, moved, left_out)
 
 
 if __name__ == "__main__":
     for case, uploads in CASES.items():
         moved, left_out = SECOND_PAGE.get(case), LEFT_OUT.get(case, ())
-        write_uploads(uploads, OUTPUT_DIR / case, moved, left_out)
+        write_uploads(uploads, OUTPUT_DIR / case, moved, left_out, EXTRACTS.get(case))

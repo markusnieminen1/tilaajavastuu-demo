@@ -139,4 +139,22 @@ CASES = {
     "vaara_antaja": complete_uploads(tax=WRONG_ISSUER_TAX),
     "ote_ilman_merkintoja": complete_uploads(),
     "konkurssi_toisella_sivulla": complete_uploads(trade_register=trade_register(bankruptcy=True)),
+    # Extracts of several pages, see extract.py
+    "ote_monisivuinen": complete_uploads(),
+    "ote_konkurssi": complete_uploads(trade_register=trade_register(bankruptcy=True)),
+    "ote_selvitystila": complete_uploads(trade_register=trade_register(liquidation=True)),
+    "ote_saneeraus": complete_uploads(trade_register=trade_register(restructuring=True)),
+    "ote_poistettu": complete_uploads(trade_register=trade_register(removed=True)),
+    "ote_vanhentunut": complete_uploads(trade_register=trade_register(issued_on=date(2026, 8, 1))),
+    "ote_ilman_paivaysta": complete_uploads(trade_register=trade_register(issued_on=None)),
+    # The liquidation has ended, but whether that is enough is left to a person
+    "ote_paattynyt_selvitystila": complete_uploads(trade_register=trade_register(liquidation=True)),
+    "ote_ytunnus_ei_tasmaa": complete_uploads(
+        trade_register=trade_register(business_id=OTHER_BUSINESS_ID)
+    ),
+    "ote_entiset_nimet": complete_uploads(),
+    "ote_piiloteksti": complete_uploads(trade_register=trade_register(bankruptcy=True)),
+    "ote_skannattu_sivu": complete_uploads(
+        trade_register=trade_register().model_copy(update={"pages_without_text": [2]})
+    ),
 }

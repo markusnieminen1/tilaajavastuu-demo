@@ -35,6 +35,12 @@ The same cases are used to evaluate the agent.
 | Tax debt, payment arrangement | Unclear, to a human (see open points) | 5 § subsection 1(3) |
 | Business IDs don't match | Fail | Our own check |
 | Company names don't match | Warning, results unchanged | Our own check |
+| Register extract of several pages, also with former names | Pass | 5 § subsection 1(2) |
+| Extract with a bankruptcy, liquidation (also an ended one) or restructuring | Unclear, to a human | Our own check |
+| Extract of a removed company | Fail | 5 § subsection 1(2) |
+| Extract over 3 months old, with later dates elsewhere on it | Fail | 7 § |
+| Extract without a date of issue, or with a scanned page | Unclear | Our own check |
+| Extract with a pictured bankruptcy and hidden text denying it | Unclear | Our own check |
 
 If documents are uploaded, the act is assumed to apply to the contract, so the limits of 4 § are not asked about or checked.
 
@@ -49,7 +55,7 @@ The sections were checked against Finlex's English translation, which covers ame
 5. UI
 6. CD once hosting is chosen, and final polish
 
-**Progress:** phase 1 is done, and phase 2 for the first group of documents. Phase 3 is done: extraction, CI and the law loaded into its own search service (`rag/`). Of phase 4, the check graph and the eval are built, and the eight example cases of that time passed against the real model (three were added since); questions about the law are answered with cited sources; the draft request is not built. Phase 5 works from upload to result and questions about it. Of phase 6, CI pushes the images and a server can pull them ([deploy/](deploy/README.md)).
+**Progress:** phase 1 is done, and phase 2 for the first group of documents. Phase 3 is done: extraction, CI and the law loaded into its own search service (`rag/`). Of phase 4, the check graph and the eval are built, and the eight example cases of that time passed against the real model (more were added since); questions about the law are answered with cited sources; the draft request is not built. Phase 5 works from upload to result and questions about it. Of phase 6, CI pushes the images and a server can pull them ([deploy/](deploy/README.md)).
 
 If time runs out, drop the second group of documents first, then the vision model.
 

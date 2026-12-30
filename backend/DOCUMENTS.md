@@ -12,7 +12,7 @@ What each verdict needs from the uploaded files. The rules in `app/rules/` follo
 | Date, age and confidence (limit 0.8, a placeholder) | `app/rules/common.py` |
 | Y-tunnus check, verdict | `app/rules/check.py` |
 | Comparing the two readings | `app/rules/second_reading.py` |
-| Example files | `examples/cases.py` |
+| Example files | `examples/cases.py`, and the long register extracts in `examples/extract.py` |
 
 The subagents are in `app/llm/claude.py`.
 
@@ -122,7 +122,7 @@ One PDF is treated as one document. None of the issuer pages read shows one cert
 
 ## What is not verified
 
-- No sample of any of the four documents was found, so field names and layouts are assumptions.
+- No sample of any of the four documents was found, so field names and layouts are assumptions. That includes the register extracts of several pages in the examples.
 - Accident certificate contents: nothing from any insurer.
 - Whether the tax certificate shows the debt amount, and whether the extract shows its own date or a business ban.
 - Companies without employees have no pension or accident certificate. The guidance read does not say what then. Their requirement is `not_checked`, since there is no file to judge.

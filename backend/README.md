@@ -44,7 +44,7 @@ Next to `app/`:
 
 ```text
 evals/            # Model quality with the example PDFs
-examples/         # Made-up uploads (cases.py) and the PDF generator
+examples/         # Made-up uploads (cases.py), the PDF generator and the long register extract
 migrations/       # Alembic: runs and trace_events
 tests/            # pytest
 Dockerfile        # Creates the tables, then starts the server

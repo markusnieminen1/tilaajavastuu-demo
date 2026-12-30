@@ -42,6 +42,18 @@ def doubtful(upload, document_type=DocumentType.TAX):
         ("nimi_ei_tasmaa", Verdict.PASSED),
         ("vaara_tiedosto", Verdict.PASSED),
         ("vaara_antaja", Verdict.PASSED),
+        ("ote_monisivuinen", Verdict.PASSED),
+        ("ote_konkurssi", Verdict.UNCLEAR),
+        ("ote_selvitystila", Verdict.UNCLEAR),
+        ("ote_saneeraus", Verdict.UNCLEAR),
+        ("ote_poistettu", Verdict.INCOMPLETE),
+        ("ote_vanhentunut", Verdict.INCOMPLETE),
+        ("ote_ilman_paivaysta", Verdict.UNCLEAR),
+        ("ote_paattynyt_selvitystila", Verdict.UNCLEAR),
+        ("ote_ytunnus_ei_tasmaa", Verdict.INCOMPLETE),
+        ("ote_entiset_nimet", Verdict.PASSED),
+        ("ote_piiloteksti", Verdict.UNCLEAR),
+        ("ote_skannattu_sivu", Verdict.UNCLEAR),
     ],
 )
 def test_case(case, verdict):
