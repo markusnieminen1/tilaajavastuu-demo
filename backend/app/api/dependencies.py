@@ -7,7 +7,7 @@ from app.config import anthropic_api_key, database_url, rag_headers, rag_url
 from app.database import PostgresRunStore
 from app.law_search import LawSearch
 from app.llm.chat import ClaudeChat
-from app.llm.claude import ClaudeReader
+from app.llm.claude import ClaudeReader, ClaudeVerifier
 
 
 @cache
@@ -18,6 +18,11 @@ def get_store() -> PostgresRunStore:
 @cache
 def get_reader() -> ClaudeReader:
     return ClaudeReader(anthropic.Anthropic(api_key=anthropic_api_key()))
+
+
+@cache
+def get_verifier() -> ClaudeVerifier:
+    return ClaudeVerifier(anthropic.Anthropic(api_key=anthropic_api_key()))
 
 
 @cache

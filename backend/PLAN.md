@@ -13,7 +13,7 @@ upload → classify → read → extract → check rules → save result → que
 
 1. **Upload:** check the file type and size. A second subagent judges what each file is and who issued it, all files at once. Code refuses the whole upload for a wrong, textless or second document of a type. Only then is a run created.
 2. **Read:** take the text layer of each PDF. A file without one is refused at upload until a vision model is built.
-3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence.
+3. **Extract:** one LangGraph subagent, run once per file, returns the document type and its fields in a fixed Pydantic schema. Each field has a value and a confidence. At the same time a second model reads the PDF itself with the same schema, without seeing the first answers.
 4. **Check:** a mandatory graph step runs every rule. The model can't skip it or change its result.
 5. **Result:** the statuses, extracted values and legal basis of each requirement, and each check made with an explanation that code writes from the values.
 
@@ -44,7 +44,7 @@ One pure function per requirement. It takes the extracted data and the check dat
 - **Legitimacy:** a file of the wrong type or from the wrong issuer refuses the upload.
 - **Also checked:** accident insurance must be valid on the check day. A trade register entry for bankruptcy, liquidation or restructuring is `unclear`, and removal is `failed`. Missing tax returns are `unclear`.
 - **For every document:** not uploaded is `not_checked`, and over three months old is `failed` (7 §).
-- **Our own checks:** low confidence or a missing value is `unclear`. Business IDs that don't match are `failed`, and company names that don't match give a warning.
+- **Our own checks:** low confidence or a missing value is `unclear`. A `passed` becomes `unclear` if the two models read any field differently. Business IDs that don't match are `failed`, and company names that don't match give a warning.
 - **Verdict:** any `failed` gives `incomplete`, otherwise any `unclear` gives `unclear`, otherwise any `passed` gives `passed`, otherwise `not_checked`.
 - **Applicability (4 §):** not checked. If documents are uploaded, the law is assumed to concern the contract, so its limits are not asked about.
 
@@ -106,7 +106,7 @@ If time runs out, drop from the end.
 ## Open points
 
 - [x] Storage for runs and traces. Suggestion: PostgreSQL, since the law search needs it anyway. **Done:** PostgreSQL.
-- [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Opus 5.6. **Questions:** Claude Sonnet 5.6. **Embeddings:** see [rag](../rag/README.md). Vision is open.
+- [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Opus 5.6, with Claude Sonnet 5.6 as the second reader. **Questions:** Claude Sonnet 5.6. **Embeddings:** see [rag](../rag/README.md). Vision is open.
 - [x] The three months need a date to count from, and the UI doesn't ask for one. Suggestion: use the day of the check. **Decided:** the day of the check.
 - [x] The 4 § limits. **Decided:** not asked. Uploaded documents are assumed to concern a contract the law covers.
 - [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder. In the first eval all 73 values were right, the least sure at 0.93, so these clean examples cannot tell where the limit should be.

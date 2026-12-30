@@ -1,6 +1,6 @@
 """Reads one document with two separate questions to Claude.
 
-The app reads the text of a PDF. The eval also has a verifier that reads the PDF itself.
+The reader gets the text of a PDF. The verifier is another model and gets the PDF itself.
 
 The document is only ever passed as data, and the model has no tools.
 """

@@ -12,7 +12,7 @@ Before signing a contract, a contractor has to collect certain documents from it
 ## How it works
 
 1. On upload, a checker agent says what each PDF is. A wrong or second document of a kind refuses the whole upload.
-2. An extraction agent reads each PDF and returns structured data.
+2. An extraction agent reads the text of each PDF and returns structured data. A second model reads the PDF pages separately, and if the two differ, the result cannot be *pass*.
 3. Plain Python rules check the data and return *pass*, *fail* or *unclear*.
 4. Code explains every check with the values it used and the section of the law.
 5. Under the result the user can ask about the law. A second agent searches the Act and answers, and the API attaches the quoted passages.

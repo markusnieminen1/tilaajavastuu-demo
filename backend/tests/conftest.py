@@ -12,7 +12,7 @@ from alembic.config import Config
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 
-from app.api.dependencies import get_reader, get_store
+from app.api.dependencies import get_reader, get_store, get_verifier
 from app.config import database_url
 from app.documents.reading import read_text
 from app.documents.schemas import Extraction, ModelCall
@@ -90,6 +90,19 @@ class FixedReader:
         )
 
 
+class FixedVerifier:
+    """Gets the PDF itself, and answers from the fixed reader by its text."""
+
+    def __init__(self, reader):
+        self.reader = reader
+
+    def extract(self, content):
+        return self.reader.extract(read_text(content))
+
+    def classify(self, content):
+        return self.reader.classify(read_text(content))
+
+
 def example_files(case: str) -> dict[str, bytes]:
     return {u.file: (OUTPUT_DIR / case / u.file).read_bytes() for u in CASES[case]}
 
@@ -104,9 +117,15 @@ def reader():
 
 
 @pytest.fixture
-def client(store, reader):
+def verifier(reader):
+    return FixedVerifier(reader)
+
+
+@pytest.fixture
+def client(store, reader, verifier):
     app.dependency_overrides[get_store] = lambda: store
     app.dependency_overrides[get_reader] = lambda: reader
+    app.dependency_overrides[get_verifier] = lambda: verifier
     yield TestClient(app)
     app.dependency_overrides.clear()
 

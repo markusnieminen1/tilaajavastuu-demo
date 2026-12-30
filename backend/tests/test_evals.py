@@ -3,37 +3,37 @@ import pytest
 from app.documents.reading import read_text
 from app.documents.schemas import Extracted
 from app.rules.common import MIN_CONFIDENCE
-from conftest import FixedReader, example_files
+from conftest import FixedReader, FixedVerifier, example_files
 from evals import run
 from examples.cases import CASES, INVOICE, tax
 
 
 @pytest.mark.parametrize("case", CASES)
-def test_right_answers_have_no_mismatches(reader, case):
-    assert run.result_mismatches(case, run.run_case(reader, case)) == []
+def test_right_answers_have_no_mismatches(reader, verifier, case):
+    assert run.result_mismatches(case, run.run_case(reader, verifier, case)) == []
 
 
-def test_wrong_result_is_reported(reader):
-    result = run.run_case(reader, "kaikki_kunnossa")
+def test_wrong_result_is_reported(reader, verifier):
+    result = run.run_case(reader, verifier, "kaikki_kunnossa")
 
     mismatches = run.result_mismatches("vanhentunut_todistus", result)
 
     assert "verdict: expected incomplete, got passed" in mismatches
 
 
-def test_checked_requirement_that_should_not_be_is_reported(reader):
-    result = run.run_case(reader, "kaikki_kunnossa")
+def test_checked_requirement_that_should_not_be_is_reported(reader, verifier):
+    result = run.run_case(reader, verifier, "kaikki_kunnossa")
 
     assert run.result_mismatches("tapaturmavakuutus_puuttuu", result) == [
         "Tapaturmavakuutus: expected not_checked, got passed"
     ]
 
 
-def test_each_document_is_read_once(reader):
+def test_each_document_is_read_once(reader, verifier):
     cached = run.CachingReader(reader)
 
-    run.run_case(cached, "kaikki_kunnossa")
-    run.run_case(cached, "kaikki_kunnossa")
+    run.run_case(cached, verifier, "kaikki_kunnossa")
+    run.run_case(cached, verifier, "kaikki_kunnossa")
 
     assert len(cached.calls()) == 8
 
@@ -41,12 +41,12 @@ def test_each_document_is_read_once(reader):
 @pytest.mark.parametrize(
     ("case", "file"), [("vaara_tiedosto", "lasku.pdf"), ("vaara_antaja", "verotodistus.pdf")]
 )
-def test_wrong_document_case_is_expected_to_be_refused(reader, case, file):
-    assert [refused.file for refused in run.run_case(reader, case)] == [file]
+def test_wrong_document_case_is_expected_to_be_refused(reader, verifier, case, file):
+    assert [refused.file for refused in run.run_case(reader, verifier, case)] == [file]
 
 
-def test_accepting_a_document_that_should_be_refused_is_reported(reader):
-    accepted = run.run_case(reader, "kaikki_kunnossa")
+def test_accepting_a_document_that_should_be_refused_is_reported(reader, verifier):
+    accepted = run.run_case(reader, verifier, "kaikki_kunnossa")
 
     assert run.result_mismatches("vaara_tiedosto", accepted) == [
         "refused files: expected ['lasku.pdf'], got []"
@@ -134,19 +134,6 @@ def test_only_a_stated_low_confidence_is_unsure(confidence, unsure):
     assert run.is_unsure(confidence) is unsure
 
 
-class FixedVerifier:
-    """Gets the PDF itself, and answers from the fixed reader by its text."""
-
-    def __init__(self, reader):
-        self.reader = reader
-
-    def extract(self, content):
-        return self.reader.extract(read_text(content))
-
-    def classify(self, content):
-        return self.reader.classify(read_text(content))
-
-
 @pytest.fixture
 def run_main(monkeypatch, capsys):
     """Runs the eval of one case without a key or a model, and returns what it printed."""
@@ -194,13 +181,14 @@ def test_main_fails_on_a_wrong_extractor_and_shows_the_disagreement(reader, run_
     assert "(differs from truth: extractor)" in output
 
 
-def test_wrong_verifier_is_reported_but_does_not_fail_the_eval(reader, run_main):
+def test_main_fails_on_a_wrong_verifier_and_shows_the_disagreement(reader, run_main):
     wrong = FixedReader()
     wrong.uploads = dict(reader.uploads)
 
     code, output = run_main(reader, FixedVerifier(misread_tax(wrong)))
 
-    assert code == 0
+    assert code == 1
+    assert "Verovelka: expected passed, got unclear" in output
     assert "(differs from truth: verifier)" in output
 
 

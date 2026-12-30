@@ -33,11 +33,12 @@ test('upload is enabled when the page opens, and the check waits for a file', ()
   expect(screen.queryByRole('checkbox')).toBeNull()
 })
 
-test('the wanted documents are listed by name', () => {
+test('the wanted documents are listed, and all but the register extract are marked as alpha', () => {
+  const alpha = 'Alfaversio: testattu vain keksityillä asiakirjoilla.'
   expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-    'Todistus työtapaturma- ja ammattitautivakuutuksesta',
-    'Todistus verojen maksamisesta tai verovelkatodistus',
-    'Todistus työeläkevakuutuksesta',
+    `Todistus työtapaturma- ja ammattitautivakuutuksesta${alpha}`,
+    `Todistus verojen maksamisesta tai verovelkatodistus${alpha}`,
+    `Todistus työeläkevakuutuksesta${alpha}`,
     'Kaupparekisteriote',
   ])
 })
