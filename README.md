@@ -32,7 +32,11 @@ Each check is saved with a trace of its steps and model calls. The PDFs are not 
 **The model reads, code decides:** a language model never makes the legal check itself.
 
 ## Quick start
+### Architecture 
 
+<img width="2980" height="1400" alt="image" src="https://github.com/user-attachments/assets/73328f97-dab2-4ffd-9626-a78e9a35ddf3" />
+
+### Running the project
 You need [Docker](https://www.docker.com/) and two API keys, which cost money when used: [Anthropic](https://platform.claude.com/) reads the documents and answers questions, [Featherless](https://featherless.ai/) is for the law search.
 
 ```bash
