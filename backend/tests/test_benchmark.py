@@ -425,7 +425,7 @@ def test_first_text_is_the_first_of_the_answer_and_not_of_a_search(monkeypatch):
 
     monkeypatch.setattr(benchmark, "stream_answer", stream)
 
-    _, first_text = benchmark.timed_answer(None, None, "", "?", lambda call: None)
+    _, first_text = benchmark.timed_answer(None, None, {}, "", "?", lambda call: None)
 
     assert first_text == 3
 
@@ -467,7 +467,7 @@ def test_a_search_that_fails_is_not_held_against_the_model(chat_claude):
     chat = benchmark.ClaudeChat(chat_claude)
 
     found = benchmark.measure(
-        lambda pay: benchmark.timed_answer(chat, rag.law_search(), "", "?", pay), budget
+        lambda pay: benchmark.timed_answer(chat, rag.law_search(), {}, "", "?", pay), budget
     )
 
     assert found["status"] == UNAVAILABLE

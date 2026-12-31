@@ -25,7 +25,7 @@ from app.agent.results import build_result
 from app.agent.usage import add_up
 from app.api.dependencies import get_law_search
 from app.config import anthropic_api_key, load_env
-from app.documents.reading import read_text
+from app.documents.reading import page_texts, read_text
 from app.documents.schemas import Answer, Extraction, ModelCall, Upload
 from app.law_search import SearchUnavailable
 from app.llm.chat import ClaudeChat
@@ -33,14 +33,23 @@ from app.llm.claude import ClaudeReader, ClaudeVerifier, ModelDidNotAnswer
 from app.llm.pricing import PRICES
 from app.llm.setups import Setup
 from app.rules.second_reading import is_same
-from evals.chat import QUESTIONS, Question, dollars, failures, law_chunks, print_answer
-from evals.run import compare_fields, documents, is_unsure
+from evals.chat import (
+    EXAMPLE_PDFS,
+    QUESTIONS,
+    Question,
+    document_chunks,
+    dollars,
+    failures,
+    law_chunks,
+    print_answer,
+)
+from evals.run import compare_fields, documents as documents_of, is_unsure
 from examples.cases import CASES, CHECK_DATE
 
 ROLES = ("checker", "extractor", "verifier", "chat")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CHECKER_FIELDS = {"type", "issuer"}
-CHAT_CASE = "kaikki_kunnossa"
+CHAT_CASE = EXAMPLE_PDFS.name
 WORKERS = 4
 RETRY_WAITS = (5, 20, 60)
 # Asking again does not help: a bad request, key, permission or model name
@@ -139,7 +148,7 @@ def different_documents() -> dict[bytes, tuple[str, Upload]]:
     """The first case and the true data of each different PDF, by its content."""
     found = {}
     for case in CASES:
-        for content, truth in documents([case]).items():
+        for content, truth in documents_of([case]).items():
             found.setdefault(content, (case, truth))
     return found
 
@@ -197,7 +206,7 @@ def true_result(case: str) -> dict:
 
 
 def timed_answer(
-    chat, law_search, context: str, question: str, pay: Pay
+    chat, law_search, documents: dict[str, list[str]], context: str, question: str, pay: Pay
 ) -> tuple[Answer, float | None]:
     """The answer, and the seconds to the first text that is part of it."""
 
@@ -209,7 +218,7 @@ def timed_answer(
             raise SearchUnavailable
 
     start, first_text = time.perf_counter(), None
-    for kind, data in stream_answer(chat, law_search, record, context, question):
+    for kind, data in stream_answer(chat, law_search, documents, record, context, question):
         if kind == "search":
             first_text = None
         elif kind == "text" and first_text is None:
@@ -218,9 +227,17 @@ def timed_answer(
 
 
 def answer_question(
-    chat, law_search, chunks: list[dict], context: str, question: Question, pay: Pay
+    chat,
+    law_search,
+    documents: dict[str, list[str]],
+    chunks: list[dict],
+    context: str,
+    question: Question,
+    pay: Pay,
 ) -> dict:
-    answer, first_text = timed_answer(chat, law_search, context, question.text, pay)
+    answer, first_text = timed_answer(
+        chat, law_search, documents, context, question.text, pay
+    )
     data = answer.model_dump(mode="json", by_alias=True)
     return {
         "answer": data,
@@ -230,13 +247,17 @@ def answer_question(
 
 
 def benchmark_chat(client, law_search, setup: Setup, repeats: int, budget: Budget) -> list[Row]:
-    chat, chunks, result = ClaudeChat(client, setup), law_chunks(), true_result(CHAT_CASE)
+    chat, result = ClaudeChat(client, setup), true_result(CHAT_CASE)
+    chunks = law_chunks() + document_chunks()
+    documents = {pdf.name: page_texts(pdf.read_bytes()) for pdf in EXAMPLE_PDFS.glob("*.pdf")}
     rows = []
     for repeat in range(1, repeats + 1):
         earlier = []
         for question in QUESTIONS:
-            context = context_text(result, earlier)
-            ask = partial(answer_question, chat, law_search, chunks, context, question)
+            context = context_text(result, list(documents), earlier)
+            ask = partial(
+                answer_question, chat, law_search, documents, chunks, context, question
+            )
             row = Row("chat", setup, repeat, question.name, CHAT_CASE, **measure(ask, budget))
             if row.answer:
                 earlier.append(row.answer)
