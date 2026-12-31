@@ -62,6 +62,6 @@ If time runs out, drop the second group of documents first, then the vision mode
 ## Open points
 
 - [x] Tax debt: the law asks for a certificate of the amount owed, but mentions a payment agreement only for pension premiums. Is handing it to a human enough? **Decided:** any tax debt is `unclear` and goes to a human.
-- [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application. **Extraction:** Claude Opus 5.6. **Embeddings:** Qwen3-Embedding-4B through Featherless.
+- [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application. **Extraction:** Claude Haiku 5.5, chosen with a [benchmark](backend/evals/RESULTS.md). **Embeddings:** Qwen3-Embedding-4B through Featherless.
 - [ ] Hosting and Terraform. **Hosting:** Docker on a server, reached through Tailscale ([deploy/](deploy/README.md)). Terraform is open.
 - [ ] Upload size limit and how long documents are kept. **Decided:** at most 10 files of 5 MB and 10 pages each. The PDFs are not saved; the values read from them and the answers with their quotes are kept in the trace, for how long is open. The text of the documents is only in memory, for the latest 50 runs, and is lost on a restart.

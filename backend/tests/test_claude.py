@@ -7,13 +7,12 @@ import pytest
 
 from app.documents.schemas import DocumentType
 from app.llm.claude import (
-    MODEL,
-    VERIFIER_MODEL,
     ClaudeReader,
     ClaudeVerifier,
     ModelDidNotAnswer,
 )
 from app.llm.pricing import cost_usd
+from app.llm.setups import CHECKER, EXTRACTOR, VERIFIER, Setup
 from conftest import make_pdf
 from examples.cases import pension_insurance, tax
 
@@ -25,7 +24,7 @@ def reader(
     stop_reason="end_turn",
     requests=None,
     reader_class=ClaudeReader,
-    model=MODEL,
+    model=EXTRACTOR.model,
     usage=None,
 ):
     """A real SDK client whose requests are answered in the test."""
@@ -55,7 +54,7 @@ def test_extract_reads_the_right_certificate(upload):
     extraction, call = reader(answer).extract("text")
 
     assert extraction.certificate == upload.certificate
-    assert (call.model, call.input_tokens, call.output_tokens) == (MODEL, 100, 20)
+    assert (call.model, call.input_tokens, call.output_tokens) == (EXTRACTOR.model, 100, 20)
 
 
 CACHED = {
@@ -100,7 +99,7 @@ def test_document_is_sent_only_as_data_and_without_tools():
 
     request = requests[0]
     assert "tools" not in request
-    assert request["model"] == MODEL
+    assert request["model"] == CHECKER.model
     assert INJECTION not in request["system"]
     assert request["messages"][0]["content"][0]["type"] == "document"
     assert request["messages"][0]["content"][0]["source"]["data"] == INJECTION
@@ -110,6 +109,46 @@ def test_document_is_sent_only_as_data_and_without_tools():
 def test_unfinished_answer_is_an_error(stop_reason):
     with pytest.raises(ModelDidNotAnswer):
         reader(tax().check.model_dump_json(), stop_reason).classify("text")
+
+
+@pytest.mark.parametrize(
+    ("answer", "stop_reason"),
+    [("", "refusal"), ('{"document_type": {', "max_tokens"), ("{}", "end_turn"), ("", "end_turn")],
+)
+def test_an_unusable_answer_still_tells_what_it_cost(answer, stop_reason):
+    with pytest.raises(ModelDidNotAnswer) as error:
+        reader(answer, stop_reason).classify("text")
+
+    call = error.value.call
+    assert (call.input_tokens, call.output_tokens) == (100, 20)
+    assert call.cost_usd == cost_usd(call) > 0
+
+
+ANSWERS = {
+    "classify": tax().check.model_dump_json(),
+    "extract": json.dumps({"certificate": tax().certificate.model_dump(mode="json")}),
+}
+FAST, CAREFUL = Setup("claude-fast", "low"), Setup("claude-careful", "high")
+
+
+def asked_with(reader_class, question, *setups):
+    requests = []
+    http = reader(ANSWERS[question], requests=requests).client
+    content = make_pdf("text") if reader_class is ClaudeVerifier else "text"
+    getattr(reader_class(http, *setups), question)(content)
+    return Setup(requests[0]["model"], requests[0]["output_config"]["effort"])
+
+
+def test_the_checker_and_the_extractor_have_setups_of_their_own():
+    assert asked_with(ClaudeReader, "classify", FAST, CAREFUL) == FAST
+    assert asked_with(ClaudeReader, "extract", FAST, CAREFUL) == CAREFUL
+    assert asked_with(ClaudeVerifier, "extract", FAST) == FAST
+
+
+def test_without_a_setup_each_role_has_its_own_default():
+    assert asked_with(ClaudeReader, "classify") == CHECKER
+    assert asked_with(ClaudeReader, "extract") == EXTRACTOR
+    assert asked_with(ClaudeVerifier, "extract") == VERIFIER
 
 
 @pytest.mark.parametrize(
@@ -128,7 +167,7 @@ def test_verifier_sends_only_the_pdf_itself(question, answer):
 
     request = requests[0]
     assert "tools" not in request
-    assert request["model"] == VERIFIER_MODEL
+    assert request["model"] == VERIFIER.model
     [message] = request["messages"]
     [document] = message["content"]
     assert document["type"] == "document"

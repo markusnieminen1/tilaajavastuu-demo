@@ -22,6 +22,7 @@ from app.database import PostgresRunStore
 from app.documents.reading import read_text
 from app.documents.schemas import ModelCall
 from app.llm.chat import SYSTEM, ClaudeChat
+from app.llm.setups import CHAT
 from app.main import app
 from evals.chat import read_events
 from conftest import example_files
@@ -545,7 +546,7 @@ def test_the_sdk_sends_the_turn_back_as_it_came(chat_client, run_id):
     answer = answer_to(chat_client, run_id)
 
     assert sent[1]["messages"][1] == {"role": "assistant", "content": turn}
-    assert sent[1]["output_config"] == {"effort": "medium"}
+    assert sent[1]["output_config"] == {"effort": CHAT.effort}
     assert [source["quote"] for source in answer["sources"]] == ["Lainkohta 1."]
 
 
