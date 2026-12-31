@@ -21,14 +21,19 @@ def get_document_texts() -> DocumentTexts:
     return DocumentTexts()
 
 
+def reading_client() -> anthropic.Anthropic:
+    # A read takes 2 to 4 seconds, and the SDK would wait ten minutes for one that stalls
+    return anthropic.Anthropic(api_key=anthropic_api_key(), timeout=5, max_retries=1)
+
+
 @cache
 def get_reader() -> ClaudeReader:
-    return ClaudeReader(anthropic.Anthropic(api_key=anthropic_api_key()))
+    return ClaudeReader(reading_client())
 
 
 @cache
 def get_verifier() -> ClaudeVerifier:
-    return ClaudeVerifier(anthropic.Anthropic(api_key=anthropic_api_key()))
+    return ClaudeVerifier(reading_client())
 
 
 @cache

@@ -5,6 +5,7 @@ import anthropic
 import httpx2
 import pytest
 
+from app.api.dependencies import reading_client
 from app.documents.schemas import DocumentType
 from app.llm.claude import (
     ClaudeReader,
@@ -174,3 +175,21 @@ def test_verifier_sends_only_the_pdf_itself(question, answer):
     assert document["source"]["media_type"] == "application/pdf"
     assert b64decode(document["source"]["data"]) == pdf
     assert INJECTION not in request["system"]
+
+
+@pytest.mark.parametrize("reader_class, content", [(ClaudeReader, "text"), (ClaudeVerifier, b"pdf")])
+def test_a_stalled_read_is_tried_twice_and_then_given_up(monkeypatch, reader_class, content):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    limits = []
+
+    def stall(request):
+        limits.append(request.extensions["timeout"]["read"])
+        raise httpx2.ReadTimeout("no answer", request=request)
+
+    http_client = httpx2.Client(transport=httpx2.MockTransport(stall))
+    client = reading_client().with_options(http_client=http_client)
+
+    with pytest.raises(anthropic.APITimeoutError):
+        reader_class(client).extract(content)
+
+    assert limits == [5, 5]
