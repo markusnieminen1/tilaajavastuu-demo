@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from app.agent.chat import stream_answer
 from app.agent.chat_context import context_text
 from app.agent.usage import summarize_usage
-from app.api.dependencies import get_chat, get_law_search, get_store
+from app.api.dependencies import get_chat, get_document_texts, get_law_search, get_store
 from app.api.runs import saved_events
 from app.documents.schemas import Answer, ModelCall
 from app.law_search import SearchUnavailable
@@ -77,6 +77,7 @@ def ask(
     store=Depends(get_store),
     chat=Depends(get_chat),
     law_search=Depends(get_law_search),
+    texts=Depends(get_document_texts),
 ) -> Iterable[ServerSentEvent]:
     calls = []
 
@@ -85,9 +86,12 @@ def ask(
         if kind == "model_call":
             calls.append(ModelCall.model_validate(payload))
 
-    context = context_text(payloads(events, "finished")[-1], payloads(events, "answer"))
+    files = [payload["file"] for payload in payloads(events, "file")]
+    context = context_text(payloads(events, "finished")[-1], files, payloads(events, "answer"))
+    documents = texts.get(run_id)
     try:
-        for kind, data in stream_answer(chat, law_search, record, context, question):
+        answering = stream_answer(chat, law_search, documents, record, context, question)
+        for kind, data in answering:
             if kind == "answer":
                 data.usage = summarize_usage(calls)
                 data = data.model_dump(mode="json", by_alias=True)

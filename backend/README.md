@@ -35,7 +35,7 @@ app/
 ├── law_search.py    # Asks the rag service for sections of the law
 ├── api/             # Route handlers and upload checks
 ├── agent/           # LangGraph graphs: the check, and the questions about it
-├── documents/       # PDF reading, schemas and display values
+├── documents/       # PDF reading, page texts in memory and schemas
 ├── rules/           # Legitimacy, requirement rules and verdict
 └── llm/             # The only place that calls model APIs
 ```
@@ -83,7 +83,7 @@ An upload takes at most 10 files of 5 MB and 10 pages each, with different names
 | Event | Data |
 |---|---|
 | `text` | `{"text": "..."}`, the next piece of the answer as the model writes it |
-| `search` | `{}`, the model searches the law: the text so far was not the answer |
+| `search` | `{}`, the model searches the law or reads a document: the text so far was not the answer |
 | `answer` | The whole answer, which replaces the text. Always the last event of a successful question |
 | `failed` | `{"message": "..."}`, the last event when the law search or the model fails. The text so far must be dropped |
 
@@ -101,6 +101,10 @@ The data of `answer`:
 
 The joined `parts` are the answer in plain text. `sources` holds only what was cited and is empty when nothing was. Errors: `404` unknown run, `409` run not finished, `422` bad question, `429` after 20 questions about a run. These come before the stream starts, as normal JSON responses.
 
-Claude Sonnet 5.6 has one tool, `search_law`, which asks the [rag service](../rag/README.md) both by meaning and by words, at most 3 times per question. All hits by meaning come first and hits by words only add to them, at most 8 chunks. Code limits every search to the sources in `ALLOWED_SOURCES` (`law_search.py`), now only the Act, and the model cannot change that. A new source has to be added there before answers can use it. The chunks go to the model as search results with citations on, so the sources and quotes come from the API's citations and never from the text the model wrote.
+Claude Sonnet 5.6 has two tools. `search_law` asks the [rag service](../rag/README.md) both by meaning and by words, at most 3 times per question. All hits by meaning come first and hits by words only add to them, at most 8 chunks. Code limits every search to the sources in `ALLOWED_SOURCES` (`law_search.py`), now only the Act, and the model cannot change that. A new source has to be added there before answers can use it. The chunks go to the model as search results with citations on, so the sources and quotes come from the API's citations and never from the text the model wrote.
 
-The model is told the statuses, check explanations, extracted values and the last 3 questions as data, never the text of a document. A question cannot change the result. A refusal by the model is answered with a fixed sentence, and a cut-off answer ends in `failed`. In both cases text may already have been streamed, so only `answer` counts. Failed questions count towards the 20. The trace saves the question, searches, model calls with their cost, and the answer or the type of the error. The limit is held by a lock in one server process.
+`read_document` gives the text of one file of the run, at most 4 times per question, for facts such as who may represent the company. Each page is a search result of its own, so a source from a document has the file name as `source`, `sivu 2` as `section`, and no title or url. A page is sent line by line, so a quote is the cited lines and not the whole page. A page without text is told to be unreadable. Calls over a limit are refused, and after 7 calls in all the tools are turned off.
+
+The page texts are kept only in the memory of the server process, for the latest 50 runs (`documents/texts.py`). After a restart the text is gone, and the model says that the documents must be uploaded again. An answer and its quotes are saved in the trace, so names quoted from a document end up there.
+
+The model is first told the statuses, check explanations, extracted values, file names and the last 3 questions as data. The text of a document comes only from `read_document`, also as data. A question cannot change the result. A refusal by the model is answered with a fixed sentence, and a cut-off answer ends in `failed`. In both cases text may already have been streamed, so only `answer` counts. Failed questions count towards the 20. The trace saves the question, searches, the file and page numbers of each document read, model calls with their cost, and the answer or the type of the error. The limit is held by a lock in one server process.

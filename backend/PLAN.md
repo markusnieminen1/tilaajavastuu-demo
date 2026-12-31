@@ -54,13 +54,14 @@ The sections come from Finlex's English translation (up to 70/2017). According t
 
 - A script in `rag/loader/` splits the law by section (§) and loads it through the RAG API. Only the Act is loaded so far; a new source is one new module.
 - Each rule names its section, so the legal basis is looked up directly. Search is used for follow-up questions.
-- Answers use only the saved run and the retrieved sections, and cite them. If they don't cover the question, the answer says so. A question never changes the result.
-- Uploaded certificates are never chunked or added to the search.
+- Answers use only the saved run, the retrieved sections and the uploaded documents, and cite the sections and pages. If they don't cover the question, the answer says so. A question never changes the result.
+- Uploaded certificates are never added to the search. The chat reads them one file at a time from memory.
 
 ## Uploads
 
 - PDF only, checked from the content and not just the file name. At most 5 MB per file, as in the UI. File count and page count are limited too.
 - Document text is untrusted. It goes to the model as data, the extraction subagent has no tools, and its output must fit the schema.
+- The page texts of the latest 50 runs are kept in memory for the chat, never in the database. They are lost on a restart.
 - Made-up companies and documents only.
 
 ## Trace
@@ -76,7 +77,7 @@ Each run saves enough to show why it ended in its verdict:
 
 **Stored as:** a `runs` table and a `trace_events` table with a JSON payload per event. The database rejects updates, so a run's finishing time and verdict are events too. Saved so far: the code version, each file's hash, the steps, each model call with its output and tokens, each result, and the type of an error.
 
-Traces are only added to, never edited. They hold no hidden model reasoning, API keys or full PDF contents. A failed step is saved, and that run never gets a verdict.
+Traces are only added to, never edited. They hold no hidden model reasoning, API keys or full PDF contents. An answer is saved with its quotes, so names quoted from a document are in the trace. A failed step is saved, and that run never gets a verdict.
 
 ## Build order
 

@@ -51,6 +51,11 @@ def read_text(content: bytes) -> str:
     return "\n".join(text for _, text in read_pages(content)).strip()
 
 
+def page_texts(content: bytes) -> list[str]:
+    # A quote from a page is saved with the answer, and PostgreSQL saves no NUL
+    return [text.replace("\0", "").strip() for _, text in read_pages(content)]
+
+
 def pages_without_text(content: bytes) -> list[int]:
     pages = enumerate(read_pages(content), start=1)
     return [number for number, (page, text) in pages if not text and not is_empty(page)]

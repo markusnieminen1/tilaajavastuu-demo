@@ -12,7 +12,7 @@ def source_of(number: int, chunk: dict, quote: str) -> AnswerSource:
         section=" ".join(part for part in section if part) or None,
         title=metadata.get("title"),
         url=metadata.get("source_url"),
-        quote=quote,
+        quote=quote.strip(),
     )
 
 
@@ -25,6 +25,9 @@ def build_answer(question: str, blocks: list, found: list[dict]) -> Answer:
         numbers = []
         for citation in block.citations or []:
             chunk = found[citation.search_result_index]
+            # An unreadable page has only our own note, which must not pass for a quote
+            if not chunk["content"]:
+                continue
             key = (chunk["id"], citation.cited_text)
             if key not in sources:
                 sources[key] = source_of(len(sources) + 1, chunk, citation.cited_text)

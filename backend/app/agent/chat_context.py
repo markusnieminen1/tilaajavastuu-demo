@@ -1,4 +1,4 @@
-"""What the model is told about a run: results and values, never the text of a document."""
+"""What the model is told about a run: results, values and file names, never the text of a document."""
 
 import json
 
@@ -23,9 +23,10 @@ def in_words(requirement: dict) -> dict:
     return told
 
 
-def context_text(result: dict, earlier: list[dict]) -> str:
+def context_text(result: dict, files: list[str], earlier: list[dict]) -> str:
     data = {
         "verdict": VERDICTS.get(result["verdict"], result["verdict"]),
+        "files": files,
         "requirements": [in_words(requirement) for requirement in result["requirements"]],
         "extractedValues": [
             {key: value[key] for key in ("requirement", "field", "value")}

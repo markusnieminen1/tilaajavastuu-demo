@@ -6,7 +6,7 @@ Before signing a contract, a contractor has to collect certain documents from it
 
 > **Status:** early development.
 >
-> - **Built:** uploading PDFs, reading them with Claude, checking them with plain rules, showing the result in the UI as the check runs with a saved trace, and questions about the law with cited sources.
+> - **Built:** uploading PDFs, reading them with Claude, checking them with plain rules, showing the result in the UI as the check runs with a saved trace, and questions about the law and the documents with cited sources.
 > - **Not built yet:** the draft request for missing documents, scanned PDFs and human decisions.
 
 ## How it works
@@ -15,7 +15,7 @@ Before signing a contract, a contractor has to collect certain documents from it
 2. An extraction agent reads the text of each PDF and returns structured data. A second model reads the PDF pages separately, and if the two differ, the result cannot be *pass*.
 3. Plain Python rules check the data and return *pass*, *fail* or *unclear*.
 4. Code explains every check with the values it used and the section of the law.
-5. Under the result the user can ask about the law. A second agent searches the Act and answers, and the API attaches the quoted passages.
+5. Under the result the user can ask about the law and the documents. A second agent searches the Act, reads the documents and answers, and the API attaches the quoted passages.
 6. Unclear cases go to a human.
 
 The model reads, code decides: a language model never makes the legal check itself.

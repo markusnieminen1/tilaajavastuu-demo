@@ -4,7 +4,14 @@ import pytest
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen.canvas import Canvas
 
-from app.documents.reading import UnreadablePdf, count_pages, pages_without_text, read_text
+from app.documents import reading
+from app.documents.reading import (
+    UnreadablePdf,
+    count_pages,
+    page_texts,
+    pages_without_text,
+    read_text,
+)
 from conftest import make_pdf
 
 
@@ -44,6 +51,16 @@ def mixed_pdf():
 )
 def test_names_the_pages_without_text(content, pages):
     assert pages_without_text(content) == pages
+
+
+def test_page_texts_has_every_page_in_order():
+    assert page_texts(mixed_pdf()) == ["teksti", "", ""]
+
+
+def test_page_texts_can_be_saved_in_postgresql(monkeypatch):
+    monkeypatch.setattr(reading, "read_pages", lambda content: [(None, "a\0b"), (None, "\0 \0")])
+
+    assert page_texts(b"") == ["ab", ""]
 
 
 def test_counts_pages():

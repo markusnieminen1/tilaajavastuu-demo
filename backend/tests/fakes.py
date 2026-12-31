@@ -86,6 +86,11 @@ def search_call(number: int = 1, **inputs) -> dict:
     return {"type": "tool_use", "id": f"toolu_{number}", "name": "search_law", "input": inputs}
 
 
+def read_call(number: int = 1, file="kaupparekisteriote.pdf") -> dict:
+    call = {"type": "tool_use", "id": f"toolu_{number}", "name": "read_document"}
+    return call | {"input": {"file": file}}
+
+
 def message(*blocks: dict, stop_reason=None) -> dict:
     calls_tool = any(block["type"] == "tool_use" for block in blocks)
     return {
