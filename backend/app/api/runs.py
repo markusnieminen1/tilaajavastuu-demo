@@ -7,9 +7,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFi
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.agent.run import run_check
-from app.api.dependencies import get_reader, get_store, get_verifier
+from app.api.dependencies import get_document_texts, get_reader, get_store, get_verifier
 from app.api.uploads import classify_uploads, read_uploads
 from app.config import code_version
+from app.documents.reading import page_texts
 
 router = APIRouter(prefix="/runs")
 
@@ -25,12 +26,14 @@ def create_run(
     store=Depends(get_store),
     reader=Depends(get_reader),
     verifier=Depends(get_verifier),
+    texts=Depends(get_document_texts),
 ):
     # Every upload is assumed to be for a contract the law covers: the 4 § limits are not asked.
     contents = read_uploads(files)
     answers = classify_uploads(reader, contents)
     run_id = store.create(code_version())
     store.add(run_id, "run", {})
+    texts.add(run_id, {name: page_texts(content) for name, content in contents.items()})
     background.add_task(
         run_check, store, reader, verifier, run_id, contents, answers, date.today()
     )

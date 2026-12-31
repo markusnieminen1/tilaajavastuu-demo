@@ -75,11 +75,11 @@ The check button creates one run in the backend. The view follows its events and
 
 ## Chat
 
-A question field under a finished result, for questions about the result or the law.
+A question field under a finished result, for questions about the result, the documents or the law.
 
 - The answers stay on the page above the field, oldest first, each under its question. They are gone when the user leaves the view.
 - The text appears as the model writes it. The whole answer with its marks and sources then replaces it, and after an error the half answer is removed.
-- An answer has numbered marks that lead to its source list: section, title, quoted text and a link.
+- An answer has numbered marks that lead to its source list: section, title, quoted text and a link. A source from a document has the page, the quoted text and the file name.
 - An answer that cites nothing says so, with a bar.
 - A line says that AI writes the answers and that they should be checked in the source.
 - A question has at most 500 characters. A longer one is not cut: its length is shown and it cannot be sent.

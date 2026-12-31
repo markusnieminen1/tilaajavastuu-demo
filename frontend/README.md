@@ -8,7 +8,7 @@ A minimal TypeScript and React UI for the demo. The landing page sends the files
 - Shows each requirement as failed, not checked, unclear or passed, with the section of the law it is based on and every check behind it.
 - Shows why files were refused, and keeps the chosen files so the bad ones can be replaced.
 - Lists the rejected files with their reason and the values read from the others.
-- Answers questions about a finished result and the law, with numbered sources.
+- Answers questions about a finished result, its documents and the law, with numbered sources.
 - States clearly that the demo is not for real company or personal data.
 
 ## Boundaries

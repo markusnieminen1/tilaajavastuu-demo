@@ -5,6 +5,7 @@ import httpx
 
 from app.config import anthropic_api_key, database_url, rag_headers, rag_url
 from app.database import PostgresRunStore
+from app.documents.texts import DocumentTexts
 from app.law_search import LawSearch
 from app.llm.chat import ClaudeChat
 from app.llm.claude import ClaudeReader, ClaudeVerifier
@@ -13,6 +14,11 @@ from app.llm.claude import ClaudeReader, ClaudeVerifier
 @cache
 def get_store() -> PostgresRunStore:
     return PostgresRunStore(database_url())
+
+
+@cache
+def get_document_texts() -> DocumentTexts:
+    return DocumentTexts()
 
 
 @cache

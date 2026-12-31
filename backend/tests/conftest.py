@@ -12,15 +12,25 @@ from alembic.config import Config
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 
-from app.api.dependencies import get_reader, get_store, get_verifier
+from app.api.dependencies import (
+    get_chat,
+    get_document_texts,
+    get_law_search,
+    get_reader,
+    get_store,
+    get_verifier,
+)
 from app.config import database_url
 from app.documents.reading import read_text
 from app.documents.schemas import Extraction, ModelCall
+from app.documents.texts import DocumentTexts
+from app.llm.chat import ClaudeChat
 from app.main import app
 from app.rules.common import MIN_CONFIDENCE
 from app.documents.schemas import Extracted
 from examples.cases import CASES
 from examples.generate import OUTPUT_DIR
+from fakes import FakeClaude, FakeRag
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
@@ -122,12 +132,35 @@ def verifier(reader):
 
 
 @pytest.fixture
-def client(store, reader, verifier):
+def texts():
+    return DocumentTexts()
+
+
+@pytest.fixture
+def client(store, reader, verifier, texts):
     app.dependency_overrides[get_store] = lambda: store
     app.dependency_overrides[get_reader] = lambda: reader
     app.dependency_overrides[get_verifier] = lambda: verifier
+    app.dependency_overrides[get_document_texts] = lambda: texts
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def claude():
+    return FakeClaude()
+
+
+@pytest.fixture
+def rag():
+    return FakeRag()
+
+
+@pytest.fixture
+def chat_client(client, claude, rag):
+    app.dependency_overrides[get_chat] = lambda: ClaudeChat(claude)
+    app.dependency_overrides[get_law_search] = rag.law_search
+    return client
 
 
 @pytest.fixture

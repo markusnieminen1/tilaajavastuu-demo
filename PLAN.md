@@ -55,7 +55,7 @@ The sections were checked against Finlex's English translation, which covers ame
 5. UI
 6. CD once hosting is chosen, and final polish
 
-**Progress:** phase 1 is done, and phase 2 for the first group of documents. Phase 3 is done: extraction, CI and the law loaded into its own search service (`rag/`). Of phase 4, the check graph and the eval are built, and the eight example cases of that time passed against the real model (more were added since); questions about the law are answered with cited sources; the draft request is not built. Phase 5 works from upload to result and questions about it. Of phase 6, CI pushes the images and a server can pull them ([deploy/](deploy/README.md)).
+**Progress:** phase 1 is done, and phase 2 for the first group of documents. Phase 3 is done: extraction, CI and the law loaded into its own search service (`rag/`). Of phase 4, the check graph and the eval are built, and the eight example cases of that time passed against the real model (more were added since); questions about the law and the uploaded documents are answered with cited sources; the draft request is not built. Phase 5 works from upload to result and questions about it. Of phase 6, CI pushes the images and a server can pull them ([deploy/](deploy/README.md)).
 
 If time runs out, drop the second group of documents first, then the vision model.
 
@@ -64,4 +64,4 @@ If time runs out, drop the second group of documents first, then the vision mode
 - [x] Tax debt: the law asks for a certificate of the amount owed, but mentions a payment agreement only for pension premiums. Is handing it to a human enough? **Decided:** any tax debt is `unclear` and goes to a human.
 - [ ] Language model and embedding model (Google or OpenAI in the original plan). Azure AI Foundry would help the application. **Extraction:** Claude Opus 5.6. **Embeddings:** Qwen3-Embedding-4B through Featherless.
 - [ ] Hosting and Terraform. **Hosting:** Docker on a server, reached through Tailscale ([deploy/](deploy/README.md)). Terraform is open.
-- [ ] Upload size limit and how long documents are kept. **Decided:** at most 10 files of 5 MB and 10 pages each. The PDFs are not saved; the values read from them are kept in the trace, for how long is open.
+- [ ] Upload size limit and how long documents are kept. **Decided:** at most 10 files of 5 MB and 10 pages each. The PDFs are not saved; the values read from them and the answers with their quotes are kept in the trace, for how long is open. The text of the documents is only in memory, for the latest 50 runs, and is lost on a restart.

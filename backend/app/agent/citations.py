@@ -12,7 +12,7 @@ def source_of(number: int, chunk: dict, quote: str) -> AnswerSource:
         section=" ".join(part for part in section if part) or None,
         title=metadata.get("title"),
         url=metadata.get("source_url"),
-        quote=quote,
+        quote=quote.strip(),
     )
 
 
