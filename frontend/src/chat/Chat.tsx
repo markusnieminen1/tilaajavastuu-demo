@@ -45,7 +45,7 @@ export function Chat({ run }: ChatProps) {
 
   return (
     <Box className={classes.chat} mt="xl" pt="md">
-      <Title order={3}>Kysy tuloksesta tai laista</Title>
+      <Title order={3}>Kysy tuloksesta, asiakirjoista tai laista</Title>
       <Text c="gray.7">Vastaukset kirjoittaa tekoäly. Tarkista ne lähteistä.</Text>
       <Box aria-live="polite">
         {answers.map((answer, index) => <ChatAnswer key={index} answer={answer} />)}

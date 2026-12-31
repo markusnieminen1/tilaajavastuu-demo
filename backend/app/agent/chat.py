@@ -48,12 +48,12 @@ def text_block(text: str) -> dict:
 
 def page_chunk(file: str, number: int, text: str) -> dict:
     """A page in the shape of a law chunk, so that it is cited the same way."""
-    content = text or NO_TEXT.format(number)
+    shown = text or NO_TEXT.format(number)
     return {
         "id": f"{file}#{number}",
-        "content": content,
+        "content": text,
         # Each line on its own, so that a quote is not the whole page
-        "blocks": [line for line in content.splitlines(keepends=True) if line.strip()],
+        "blocks": [line for line in shown.splitlines(keepends=True) if line.strip()],
         "metadata": {"source": file, "section": f"sivu {number}"},
     }
 

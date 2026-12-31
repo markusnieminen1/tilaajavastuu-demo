@@ -138,6 +138,16 @@ def test_a_page_without_text_is_told_to_be_unreadable(upload, ask_reading, store
     assert events_with(store, run_id, "document") == [{"file": EXTRACT, "pages": [1, 3]}]
 
 
+def test_the_note_about_an_unreadable_page_is_not_a_quote(chat_client, upload, claude):
+    note = NO_TEXT.format(2)
+    claude.answers = [message(read_call()), message(text("Sivu 2 ei auennut.", citation(1, note)))]
+
+    answer = answer_to(chat_client, upload("ote_skannattu_sivu"))
+
+    assert answer["parts"] == [{"text": "Sivu 2 ei auennut.", "sources": []}]
+    assert answer["sources"] == []
+
+
 @pytest.mark.parametrize("inputs", [{"file": "muu.pdf"}, {"file": 5}, {"file": [EXTRACT]}])
 def test_an_unknown_file_is_not_read(run_id, ask_reading, store, inputs):
     assert ask_reading(run_id, **inputs) == [{"type": "text", "text": NO_SUCH_FILE}]
