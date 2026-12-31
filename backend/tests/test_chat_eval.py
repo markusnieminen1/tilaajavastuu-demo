@@ -9,16 +9,23 @@ from fakes import sse
 
 QUOTE = "Tämän lain nojalla esitetyt tiedot"
 AGE = chat.Question("age", "Kuinka vanha?", ("7 §",))
+REPRESENTATION = chat.Question(
+    "representation", "Kuka?", ("sivu 2",), source=chat.EXTRACT, names=("Maija", "Kalle")
+)
 UNANSWERABLE = chat.Question("recipe", "Resepti?", unanswerable=True)
 
 
 @pytest.fixture(scope="module")
 def chunks():
-    return chat.law_chunks()
+    return chat.law_chunks() + chat.document_chunks()
 
 
-def source(section="7 § 1 mom.", quote=QUOTE, number=1) -> dict:
-    return {"number": number, "section": section, "quote": quote}
+def source(section="7 § 1 mom.", quote=QUOTE, number=1, source=chat.ACT) -> dict:
+    return {"number": number, "source": source, "section": section, "quote": quote}
+
+
+def page(section="sivu 2", quote="kumpikin yksin.", source=chat.EXTRACT) -> dict:
+    return {"number": 1, "source": source, "section": section, "quote": quote}
 
 
 def answer(text="Vastaus.", *sources) -> dict:
@@ -32,11 +39,17 @@ def test_questions_fit_the_limits_of_a_run():
     assert all(len(question.text) <= MAX_LENGTH for question in chat.QUESTIONS)
 
 
-def test_every_expected_section_is_in_the_law(chunks):
-    sections = [{"section": chat.section_of(chunk)} for chunk in chunks]
-    expected = [section for question in chat.QUESTIONS for section in question.expected]
-
-    assert [section for section in expected if not chat.is_cited(section, sections)] == []
+def test_every_expected_section_and_name_is_in_its_source(chunks):
+    for question in chat.QUESTIONS:
+        for expected in question.expected:
+            found = [
+                chunk["content"]
+                for chunk in chunks
+                if chunk["metadata"]["source"] == question.source
+                and chat.is_cited(expected, [{"section": chat.section_of(chunk)}])
+            ]
+            assert found, expected
+            assert all(name in "".join(found) for name in question.names)
 
 
 def test_right_answer_has_no_failures(chunks):
@@ -58,6 +71,31 @@ def test_expected_section_is_matched_whole(expected, cited, found):
     assert chat.is_cited(expected, [source(cited)]) is found
 
 
+def test_right_answer_from_a_document_has_no_failures(chunks):
+    given = answer("Maija Mallinen ja Kalle Keksitty, kumpikin yksin.", page())
+
+    assert chat.failures(REPRESENTATION, given, chunks) == []
+
+
+@pytest.mark.parametrize(
+    ("given", "failure"),
+    [
+        (answer("Maija ja Kalle."), f"does not cite sivu 2 of {chat.EXTRACT}"),
+        (answer("Maija.", page()), "does not name Kalle"),
+        (answer("Maija ja Kalle.", page(quote="Minna yksin.")),
+         f"quote 1 is not in sivu 2 of {chat.EXTRACT}"),
+    ],
+)  # fmt: skip
+def test_wrong_answer_from_a_document_fails(chunks, given, failure):
+    assert chat.failures(REPRESENTATION, given, chunks) == [failure]
+
+
+def test_the_same_page_of_another_file_is_not_enough(chunks):
+    given = answer("Maija ja Kalle.", page(source="verotodistus.pdf"))
+
+    assert f"does not cite sivu 2 of {chat.EXTRACT}" in chat.failures(REPRESENTATION, given, chunks)
+
+
 @pytest.mark.parametrize(
     "wrong",
     [source(quote="Keksitty lainkohta."), source(section="5 § 1 mom.")],
@@ -65,7 +103,7 @@ def test_expected_section_is_matched_whole(expected, cited, found):
 def test_quote_that_is_not_in_the_named_section_fails(chunks, wrong):
     found = chat.failures(chat.Question("q", "?"), answer("Vastaus.", wrong), chunks)
 
-    assert found == [f"quote 1 is not in {wrong['section']} of the law"]
+    assert found == [f"quote 1 is not in {wrong['section']} of {chat.ACT}"]
 
 
 @pytest.mark.parametrize(

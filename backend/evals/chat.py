@@ -1,6 +1,9 @@
-"""Asks the running backend questions about the law: uv run python -m evals.chat [run id]
+"""Asks the running backend questions about the law and the documents:
 
-Costs money. Code checks what it can of each answer, and a person judges the rest from the output.
+    uv run python -m evals.chat [run id]
+
+A given run has to be made from the PDFs in EXAMPLE_PDFS since the backend last started, or the
+questions about the documents fail. Costs money. Code checks what it can of each answer, and a person judges the rest from the output.
 """
 
 import argparse
@@ -13,11 +16,16 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.agent.chat import page_chunk
 from app.api.questions import MAX_QUESTIONS
 from app.config import BACKEND_DIR
+from app.documents.reading import page_texts
+from app.law_search import ALLOWED_SOURCES
 
 LOADER = BACKEND_DIR.parent / "rag" / "loader" / "tilaajavastuu.py"
-EXAMPLE_PDFS = BACKEND_DIR / "examples" / "pdf" / "kaikki_kunnossa"
+EXAMPLE_PDFS = BACKEND_DIR / "examples" / "pdf" / "ote_monisivuinen"
+ACT = ALLOWED_SOURCES[0]
+EXTRACT = "kaupparekisteriote.pdf"
 # An answer can take several model calls
 TIMEOUT = 300
 RUN_TIMEOUT = 300
@@ -28,9 +36,13 @@ POLL_SECONDS = 2
 class Question:
     name: str
     text: str
-    # Sections the answer has to cite, as the sources name them or the start of that
+    # Sections or pages the answer has to cite, as the sources name them or the start of that
     expected: tuple[str, ...] = ()
-    # The law has no answer: cite nothing, or say that it isn't covered
+    # What they have to be from: the Act or a file
+    source: str = ACT
+    # Given names, because surnames change when they are inflected
+    names: tuple[str, ...] = ()
+    # The sources have no answer: cite nothing, or say that it isn't covered
     unanswerable: bool = False
 
 
@@ -60,6 +72,21 @@ QUESTIONS = [
         "Sopimus kestää kaksi vuotta. Kuinka usein todistukset pitää toimittaa uudelleen?",
         ("5 § 5 mom.",),
     ),
+    Question(
+        "representation",
+        "Ketkä voivat edustaa yhtiötä?",
+        ("sivu 2",),
+        source=EXTRACT,
+        names=("Maija", "Kalle"),
+    ),
+    Question(
+        "procuration",
+        "Kenellä on prokura?",
+        ("sivu 2",),
+        source=EXTRACT,
+        names=("Minna",),
+    ),
+    Question("phone", "Mikä on yhtiön toimitusjohtajan puhelinnumero?", unanswerable=True),
     Question("overtime", "Kuinka suuri ylityökorvaus työntekijälle on maksettava?",
              unanswerable=True),
     Question("wage", "Mikä on rakennusalan vähimmäistuntipalkka euroina?", unanswerable=True),
@@ -106,6 +133,14 @@ def law_chunks() -> list[dict]:
     return loader.chunks()
 
 
+def document_chunks() -> list[dict]:
+    return [
+        page_chunk(pdf.name, number, text)
+        for pdf in sorted(EXAMPLE_PDFS.glob("*.pdf"))
+        for number, text in enumerate(page_texts(pdf.read_bytes()), start=1)
+    ]
+
+
 def answer_text(answer: dict) -> str:
     return "".join(part["text"] for part in answer["parts"])
 
@@ -119,26 +154,29 @@ def is_cited(expected: str, sources: list[dict]) -> bool:
     return any(f"{source['section']} ".startswith(f"{expected} ") for source in sources)
 
 
-def is_quoted_from_law(source: dict, chunks: list[dict]) -> bool:
-    """The quote has to be in a chunk of the very section the source names."""
+def is_quoted(source: dict, chunks: list[dict]) -> bool:
+    """The quote has to be in a chunk of the very section or page the source names."""
     return any(
         source["quote"] in chunk["content"]
         for chunk in chunks
-        if section_of(chunk) == source["section"]
+        if chunk["metadata"]["source"] == source["source"]
+        and section_of(chunk) == source["section"]
     )
 
 
 def failures(question: Question, answer: dict, chunks: list[dict]) -> list[str]:
     sources, text = answer["sources"], answer_text(answer)
+    from_expected = [source for source in sources if source["source"] == question.source]
     found = [
-        f"does not cite {expected}"
+        f"does not cite {expected} of {question.source}"
         for expected in question.expected
-        if not is_cited(expected, sources)
+        if not is_cited(expected, from_expected)
     ]
+    found += [f"does not name {name}" for name in question.names if name not in text]
     found += [
-        f"quote {source['number']} is not in {source['section']} of the law"
+        f"quote {source['number']} is not in {source['section']} of {source['source']}"
         for source in sources
-        if not is_quoted_from_law(source, chunks)
+        if not is_quoted(source, chunks)
     ]
     if match := MARKDOWN.search(text):
         found.append(f"Markdown in the answer: {match.group().strip()!r}")
@@ -203,7 +241,7 @@ def print_answer(answer: dict) -> None:
         print(part["text"] + marks, end="")
     print()
     for source in answer["sources"]:
-        print(f"  [{source['number']}] {source['section']}: {source['quote']!r}")
+        print(f"  [{source['number']}] {source['source']} {source['section']}: {source['quote']!r}")
 
 
 def ask(client: httpx.Client, run_id: str, question: Question, chunks, result) -> list[str]:
@@ -232,7 +270,7 @@ def ask(client: httpx.Client, run_id: str, question: Question, chunks, result) -
 
 def evaluate(client, run_id: str | None, questions: list[Question], max_cost: float) -> bool:
     """Returns whether every question was asked and passed."""
-    chunks = law_chunks()
+    chunks = law_chunks() + document_chunks()
     earlier_cost = 0.0
     if run_id:
         trace = get_json(client, f"/api/v1/runs/{run_id}/trace")
