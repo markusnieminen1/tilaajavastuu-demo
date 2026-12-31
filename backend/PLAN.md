@@ -107,7 +107,7 @@ If time runs out, drop from the end.
 ## Open points
 
 - [x] Storage for runs and traces. Suggestion: PostgreSQL, since the law search needs it anyway. **Done:** PostgreSQL.
-- [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Opus 5.6, with Claude Sonnet 5.6 as the second reader. **Questions:** Claude Sonnet 5.6. **Embeddings:** see [rag](../rag/README.md). Vision is open.
+- [ ] Model provider for extraction, vision and embeddings. **Extraction:** Claude Haiku 5.5, with Claude Sonnet 5.6 as the second reader. **Questions:** Claude Sonnet 5.6. Chosen with a [benchmark](evals/RESULTS.md). **Embeddings:** see [rag](../rag/README.md). Vision is open.
 - [x] The three months need a date to count from, and the UI doesn't ask for one. Suggestion: use the day of the check. **Decided:** the day of the check.
 - [x] The 4 § limits. **Decided:** not asked. Uploaded documents are assumed to concern a contract the law covers.
 - [ ] Confidence limit for `unclear`. Choose it with the example PDFs. The code uses 0.8 as a placeholder. In the first eval all 73 values were right, the least sure at 0.93, so these clean examples cannot tell where the limit should be.
