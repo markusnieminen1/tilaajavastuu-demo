@@ -9,13 +9,12 @@ from base64 import standard_b64encode
 from typing import TypeVar
 
 import anthropic
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.documents.schemas import Extraction, FileCheck, ModelCall
 from app.llm.pricing import cost_usd
+from app.llm.setups import CHECKER, EXTRACTOR, VERIFIER, Setup
 
-MODEL = "claude-opus-5-6"
-VERIFIER_MODEL = "claude-sonnet-5-6"
 PROMPT_VERSION = "3"
 
 COMMON = """
@@ -54,7 +53,10 @@ Schema = TypeVar("Schema", bound=BaseModel)
 
 
 class ModelDidNotAnswer(Exception):
-    pass
+    def __init__(self, reason: str | None, call: ModelCall | None = None):
+        super().__init__(reason)
+        # The call is billed all the same
+        self.call = call
 
 
 def token_counts(usage: anthropic.types.Usage) -> dict[str, int]:
@@ -73,47 +75,61 @@ def token_counts(usage: anthropic.types.Usage) -> dict[str, int]:
 
 
 class ClaudeReader:
-    model = MODEL
-
-    def __init__(self, client: anthropic.Anthropic):
+    def __init__(
+        self,
+        client: anthropic.Anthropic,
+        checker: Setup = CHECKER,
+        extractor: Setup = EXTRACTOR,
+    ):
         self.client = client
+        self.checker = checker
+        self.extractor = extractor
 
     def extract(self, content: str | bytes) -> tuple[Extraction, ModelCall]:
-        return self._ask(EXTRACT_PROMPT, content, Extraction)
+        return self._ask(self.extractor, EXTRACT_PROMPT, content, Extraction)
 
     def classify(self, content: str | bytes) -> tuple[FileCheck, ModelCall]:
-        return self._ask(CHECK_PROMPT, content, FileCheck)
+        return self._ask(self.checker, CHECK_PROMPT, content, FileCheck)
 
     def _source(self, text: str) -> dict:
         return {"type": "text", "media_type": "text/plain", "data": text}
 
-    def _ask(self, system: str, content, schema: type[Schema]) -> tuple[Schema, ModelCall]:
+    def _ask(
+        self, setup: Setup, system: str, content, schema: type[Schema]
+    ) -> tuple[Schema, ModelCall]:
         document = {"type": "document", "source": self._source(content)}
-        response = self.client.messages.parse(
-            model=self.model,
+        answer_format = {"type": "json_schema", "schema": anthropic.transform_schema(schema)}
+        response = self.client.messages.create(
+            model=setup.model,
             max_tokens=16000,
             system=system,
             messages=[{"role": "user", "content": [document]}],
-            output_config={"effort": "medium"},
-            output_format=schema,
+            output_config={"effort": setup.effort, "format": answer_format},
         )
-        if response.stop_reason != "end_turn" or response.parsed_output is None:
-            raise ModelDidNotAnswer(response.stop_reason)
-        answer = response.parsed_output
+        text = "".join(block.text for block in response.content if block.type == "text")
         call = ModelCall(
-            output=answer.model_dump(mode="json"),
+            output={"stop_reason": response.stop_reason, "text": text},
             model=response.model,
             prompt_version=PROMPT_VERSION,
             **token_counts(response.usage),
         )
         call.cost_usd = cost_usd(call)
+        if response.stop_reason != "end_turn":
+            raise ModelDidNotAnswer(response.stop_reason, call)
+        # Read here and not by the SDK, whose error would not tell what the call cost
+        try:
+            answer = schema.model_validate_json(text)
+        except ValidationError as error:
+            raise ModelDidNotAnswer("the answer does not fit the schema", call) from error
+        call.output = answer.model_dump(mode="json")
         return answer, call
 
 
 class ClaudeVerifier(ClaudeReader):
     """Asks the same questions about the pages of the PDF, without seeing other answers."""
 
-    model = VERIFIER_MODEL
+    def __init__(self, client: anthropic.Anthropic, setup: Setup = VERIFIER):
+        super().__init__(client, checker=setup, extractor=setup)
 
     def _source(self, pdf: bytes) -> dict:
         data = standard_b64encode(pdf).decode()

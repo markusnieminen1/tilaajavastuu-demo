@@ -10,8 +10,8 @@ import anthropic
 from app.documents.schemas import ModelCall
 from app.llm.claude import token_counts
 from app.llm.pricing import cost_usd
+from app.llm.setups import CHAT, Setup
 
-MODEL = "claude-sonnet-5-6"
 PROMPT_VERSION = "2"
 # Thinking included
 MAX_TOKENS = 8000
@@ -94,20 +94,21 @@ def search_result(chunk: dict) -> dict:
 
 
 class ClaudeChat:
-    def __init__(self, client: anthropic.Anthropic):
+    def __init__(self, client: anthropic.Anthropic, setup: Setup = CHAT):
         self.client = client
+        self.setup = setup
 
     def reply(
         self, messages: list[dict], may_use_tools: bool, on_text: Callable[[str], None]
     ) -> tuple[anthropic.types.Message, ModelCall]:
         with self.client.messages.stream(
-            model=MODEL,
+            model=self.setup.model,
             max_tokens=MAX_TOKENS,
             system=SYSTEM,
             # The tools stay when they are turned off: changing them breaks the thinking sent back.
             tools=[SEARCH_TOOL, DOCUMENT_TOOL],
             tool_choice={"type": "auto" if may_use_tools else "none"},
-            output_config={"effort": "medium"},
+            output_config={"effort": self.setup.effort},
             messages=messages,
         ) as stream:
             for text in stream.text_stream:
