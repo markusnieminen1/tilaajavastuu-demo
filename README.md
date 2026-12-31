@@ -2,6 +2,9 @@
 
 A demo that checks a subcontractor's documents against the Finnish Contractor's Liability Act (tilaajavastuulaki, 1233/2006).
 
+<img width="1920" height="1080" alt="Screen Recording of the project use" src="https://github.com/user-attachments/assets/6830ec0b-84bc-4400-8f39-542f4f72b8ea" />
+
+
 ## The problem
 
 In Finland, a company that uses leased workers or a subcontractor must check the other company first (2 § and 5 §). Before the contract, it has to get documents that show, among other things, that the other company:
