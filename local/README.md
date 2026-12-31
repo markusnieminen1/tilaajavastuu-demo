@@ -28,4 +28,4 @@ The site is at http://127.0.0.1:8080, user name `demo` and your password. Withou
 
 Stop with `docker compose -f local/docker-compose.yml down`. The database is kept.
 
-To run the parts outside Docker while developing, see [Development](../README.md#development).
+To run the parts outside Docker while developing, see [DEVELOPMENT.md](../DEVELOPMENT.md).

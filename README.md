@@ -2,112 +2,73 @@
 
 A demo that checks a subcontractor's documents against the Finnish Contractor's Liability Act (tilaajavastuulaki, 1233/2006).
 
-Before signing a contract, a contractor has to collect certain documents from its subcontractor, such as a tax debt certificate and proof of pension insurance. The user uploads these as PDFs, and the demo tells what is in order, what is not or is out of date, and which section of the law each result is based on.
+## The problem
 
-> **Status:** early development.
->
-> - **Built:** uploading PDFs, reading them with Claude, checking them with plain rules, showing the result in the UI as the check runs with a saved trace, and questions about the law and the documents with cited sources.
-> - **Not built yet:** the draft request for missing documents, scanned PDFs and human decisions.
+In Finland, a company that uses leased workers or a subcontractor must check the other company first (2 § and 5 §). Before the contract, it has to get documents that show, among other things, that the other company:
 
-## How it works
+- is in the trade register (5 §)
+- has no tax debt, or how much it has (5 §)
+- has pension insurance for its workers, and has paid for it or agreed on a payment plan (5 §)
+- in construction, also has accident insurance (5 a §)
 
-1. On upload, a checker agent says what each PDF is. A wrong or second document of a kind refuses the whole upload.
-2. An extraction agent reads the text of each PDF and returns structured data. A second model reads the PDF pages separately, and if the two differ, the result cannot be *pass*.
-3. Plain Python rules check the data and return *pass*, *fail* or *unclear*.
-4. Code explains every check with the values it used and the section of the law.
-5. Under the result the user can ask about the law and the documents. A second agent searches the Act, reads the documents and answers, and the API attaches the quoted passages.
-6. Unclear cases go to a human.
+The documents may be at most three months old (7 §). Short leased work and small subcontracts are outside the law (4 §). A company that neglects the check can be ordered to pay a negligence fee (9 §).
 
-The model reads, code decides: a language model never makes the legal check itself.
+Someone usually reads these documents by hand, and the same work is repeated for every new contract.
 
-All companies and documents are made up. The demo is not legal advice.
+## What the demo does
 
-## Quickstart
+You upload the documents as PDFs. The demo tells what is in order, what is not, what a person must check, and which section of the law each result is based on.
+
+1. A model says what each PDF is. A wrong or second document of a kind refuses the whole upload.
+2. A model reads the values from the text. A second model reads the PDF pages separately. If the two differ, the result cannot be *pass*.
+3. Plain Python rules return *pass*, *fail* or *unclear*, and code writes the explanations.
+4. You can ask questions about the result, the documents and the law, such as who may represent the company. The answers cite the law and the pages of the documents.
+
+Each check is saved with a trace of its steps and model calls. The PDFs are not saved. Their text is kept in memory for the questions and is lost on a restart, but an answer is saved with the passages it quotes.
+
+**The model reads, code decides:** a language model never makes the legal check itself.
+
+## Quick start
+
+You need [Docker](https://www.docker.com/) and two API keys, which cost money when used: [Anthropic](https://platform.claude.com/) reads the documents and answers questions, [Featherless](https://featherless.ai/) is for the law search.
 
 ```bash
 git clone https://github.com/markusnieminen1/tilaajavastuu-demo.git
 cd tilaajavastuu-demo
+cp .example.env .env
 ```
 
-There are two ways to run the whole app with Docker, each with its own instructions:
-
-- [local/](local/README.md): build and run from this repo
-- [deploy/](deploy/README.md): run the images from the container registry on a server
-
-### Development
-
-You need [uv](https://docs.astral.sh/uv/), which also installs the right Python version, [Docker](https://www.docker.com/) for the database and [Node.js](https://nodejs.org/) for the UI.
-
-Backend, at http://127.0.0.1:8000 (API docs at `/docs`):
+Fill in `.env`: `ANTHROPIC_API_KEY`, `FEATHERLESS_API_KEY`, a `SITE_PASSWORD` of your choice, and `RAG_API_TOKEN`, any long random value, such as from `openssl rand -hex 32`. Then start the app and load the law, which is needed only once:
 
 ```bash
-cp .example.env .env           # first time only: add the API keys
-docker compose -f local/docker-compose.yml up -d --wait db # PostgreSQL
-cd backend
-uv run alembic upgrade head    # create the tables
-uv run python -m app.main
+docker compose -f local/docker-compose.yml --env-file .env up -d --build --wait
+docker compose -f local/docker-compose.yml exec rag python -m loader
 ```
 
-The law search, in another terminal, see [rag/README.md](rag/README.md):
+Open http://127.0.0.1:8080. The user name is `demo` and the password is your `SITE_PASSWORD`.
 
-```bash
-cd rag
-uv run alembic upgrade head
-uv run python -m app.main      # http://127.0.0.1:8001
-uv run python -m loader        # once, in another terminal
-```
+Try the made-up documents in `backend/examples/pdf/`, one folder per case. Start with `kaikki_kunnossa` (everything in order) and `vanhentunut_todistus` (one is too old). They are dated 1 December 2026, so from 2 March 2027 they are all too old to pass.
 
-Frontend, in another terminal. Vite prints the address:
+More: [run from the repo](local/README.md), [run on a server](deploy/README.md), [develop](DEVELOPMENT.md).
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+## Not perfect
 
-Try it with the made-up documents in `backend/examples/pdf/`, one folder per case. Each file read costs API usage. The documents are dated 1 December 2026, so from 2 March 2027 they are too old to pass.
+This was a fast project, so it is not perfect. The main gaps:
 
-Tests: `uv run python -m pytest` in `backend/` and in `rag/`, and `npm test` in `frontend/`.
+- It checks four documents. The law also asks for tax registrations, the collective agreement or main terms of work, and occupational health care (5 §), so a *pass* does not mean the whole duty is met.
+- It does not check that a document is genuine.
+- Three of the four documents have been tested only with made-up files, so real ones may be read wrong.
+- Scanned PDFs are refused.
+- Unclear cases are left to a person, but the decision can't be saved in the app.
+- It does not draft a request for missing documents.
 
-## CI
+All companies and documents are made up. Do not upload real ones. The demo is not legal advice.
 
-GitHub Actions runs `.github/workflows/tests.yml`:
+## Parts
 
-| Event | Backend | Frontend |
-|---|---|---|
-| Pull request into `main` | tests | tests, lint, build |
-| Push to `main` | tests, if `backend/` changed | tests, if `frontend/` changed; lint, build |
-| Pull request into another branch | tests, if `backend/` changed | tests, if `frontend/` changed |
+- [Backend](backend/README.md): API, rules and agents, and [what each verdict needs](backend/DOCUMENTS.md)
+- [Frontend](frontend/README.md): the UI
+- [Law search](rag/README.md): stores and searches the Act
+- Plans: [project](PLAN.md), [backend](backend/PLAN.md) and [frontend](frontend/PLAN.md)
 
-Pull requests into `main` and pushes to it also build the Docker images and check that the site is locked. `rag/` has its own job with a pgvector database. A change under `.github/` runs all sides. After a push to `main` passes, the images of the changed parts are pushed to the registry, which needs the secrets `UPCLOUD_CONTAINER_REGISTRY_ADDRESS`, `UPCLOUD_CONTAINER_REGISTRY_USERNAME` and `UPCLOUD_CONTAINER_REGISTRY` (the password). The check to require on `main` is `main-gate`. The backend job has no PostgreSQL, so its database tests are skipped there.
-
-## Structure
-
-```text
-.
-├── backend/
-│   ├── app/          # API, document schemas, rules and agents
-│   ├── evals/        # Model quality with the example documents
-│   ├── examples/     # Made-up documents and the test cases
-│   ├── migrations/   # Database versions
-│   └── tests/        # Backend tests
-├── deploy/            # What the server runs: compose file and update script
-├── frontend/          # React UI
-├── local/             # Compose file that builds from the repo
-├── rag/               # Law search: its own API, loader and evaluation
-├── CLAUDE.md          # Instructions for Claude Code
-└── PLAN.md            # Plan and open points
-```
-
-Added when first needed: `infra/` (Terraform).
-
-More detail:
-
-- [Plan](PLAN.md)
-- [Backend](backend/README.md), [backend plan](backend/PLAN.md) and [what each verdict needs](backend/DOCUMENTS.md)
-- [Frontend](frontend/README.md) and [frontend plan](frontend/PLAN.md)
-- [Law search](rag/README.md)
-
-## Tech
-
-Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript and React. Extraction and answers use Claude, search embeddings come from Featherless.
+**Tech:** Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript and React. Claude reads and answers, search embeddings come from Featherless.
