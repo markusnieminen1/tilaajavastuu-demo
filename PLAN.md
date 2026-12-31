@@ -11,7 +11,7 @@
 3. **Check:** a mandatory step where Python rules return *pass*, *fail* or *unclear* with a section reference.
 4. **Answer:** the main agent explains the result, retrieves the legal basis (RAG) and drafts a request for missing documents. Unclear cases go to a human.
 
-A script loads the law and guidance into the database, split by section, through the API described in [backend/README.md](backend/README.md). Uploaded documents are not chunked or added to the search.
+A script loads the law and guidance into the database, split by section, through the API described in [rag/API.md](rag/API.md). Uploaded documents are not chunked or added to the search.
 
 **Stack:** Python, FastAPI, LangGraph, PostgreSQL + pgvector, TypeScript/React, pytest.
 
