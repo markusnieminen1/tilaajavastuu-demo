@@ -231,6 +231,15 @@ test('a source without a section, title or link still shows its name', async () 
   expect(within(item).queryByRole('link')).toBeNull()
 })
 
+test('a source from a document shows its page and file name without a link', async () => {
+  const page = { source: 'kaupparekisteriote.pdf', section: 'sivu 2', title: null, url: null, quote: 'kumpikin yksin.' }
+  await showAnswer({ sources: [{ number: 1, ...page }] })
+
+  const item = screen.getByRole('listitem')
+  expect(item.textContent).toBe('[1] sivu 2”kumpikin yksin.”kaupparekisteriote.pdf')
+  expect(within(item).queryByRole('link')).toBeNull()
+})
+
 test('earlier answers stay visible, oldest first, and marks lead to their own sources', async () => {
   await showAnswer({ question: 'Ensimmäinen' })
   fakeAnswer({ ...answer, question: 'Toinen' })
