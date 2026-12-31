@@ -53,11 +53,11 @@ app/
 ├── documents/       # PDF reading, page texts in memory and schemas
 ├── rules/           # Legitimacy, requirement rules, verdict and display texts
 └── llm/             # The only place that calls model APIs
-evals/               # Model quality with the example PDFs
+evals/               # Model quality with the example PDFs, and a benchmark of models
 examples/            # Made-up uploads (cases.py), the PDF generator and the long register extract
 migrations/          # Alembic: runs and trace_events
 tests/               # pytest
 Dockerfile           # Creates the tables, then starts the server
 ```
 
-More: [API](API.md), [what each verdict needs](DOCUMENTS.md), [backend plan](PLAN.md) and the [root README](../README.md).
+More: [API](API.md), [model benchmark](evals/RESULTS.md), [what each verdict needs](DOCUMENTS.md), [backend plan](PLAN.md) and the [root README](../README.md).
